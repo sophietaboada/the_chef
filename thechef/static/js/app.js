@@ -87,6 +87,7 @@ function go(view) {
   if (view === "add") {
     $("#add-target").textContent = `→ ${cap(state.addMeal)}, ${dayLabel(state.day)}`;
     fillMealSelects();
+    setAddMode("home");
     searchFoods();
   }
 }
@@ -333,17 +334,31 @@ $("#meals").addEventListener("click", async (e) => {
 
 // ---------- add food ----------
 
+// The Add screen has a home (search saved foods + a list of ways to add something new) and one
+// panel per way. Picking a way hides the home; "← Other ways to add" brings it back.
 function setAddMode(mode) {
-  $$("#add-modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
+  const home = mode === "home";
+  $("#add-home").hidden = !home;
+  $("#add-panel").hidden = home;
   $$("#view-add .mode").forEach((m) => (m.hidden = m.dataset.mode !== mode));
+  const opt = $(`#add-modes button[data-mode="${mode}"] b`);
+  $("#add-panel-title").textContent = opt ? opt.textContent : "";
   $("#draft").hidden = true;
   $("#portion").hidden = true;
+  $("#plate-result").hidden = true;
   setError($("#add-error"));
   if (mode !== "barcode") stopScan();
+  window.scrollTo(0, 0);
 }
 $("#add-modes").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-mode]");
-  if (b) setAddMode(b.dataset.mode);
+  if (!b) return;
+  setAddMode(b.dataset.mode);
+  if (b.dataset.mode === "manual") showDraft({ source: "manual" }, "New food (per 100 g)");
+});
+$("#add-back").addEventListener("click", () => {
+  setAddMode("home");
+  searchFoods();
 });
 
 let searchTimer;
@@ -352,16 +367,38 @@ $("#food-search").addEventListener("input", () => {
   searchTimer = setTimeout(searchFoods, 200);
 });
 
+// Search: your saved foods first, then built-in common foods (typical values) you haven't saved yet.
+let searchSeq = 0;
 async function searchFoods() {
-  const foods = await api(`/foods?q=${encodeURIComponent($("#food-search").value)}`);
-  $("#food-results").innerHTML = foods.length
-    ? foods.map((f) => `
+  const q = $("#food-search").value.trim();
+  const seq = ++searchSeq;
+  const [foods, commons] = await Promise.all([
+    api(`/foods?q=${encodeURIComponent(q)}`),
+    q.length >= 2 ? api(`/foods/common?q=${encodeURIComponent(q)}`) : Promise.resolve([]),
+  ]);
+  if (seq !== searchSeq) return; // a newer search already finished
+  const savedNames = new Set(foods.map((f) => f.name.toLowerCase()));
+  const extra = commons.filter((c) => !savedNames.has(c.name.toLowerCase()));
+  const saved = foods.map((f) => `
       <li class="clickable" data-food='${esc(JSON.stringify(f))}'>
         <div class="grow"><div class="name">${esc(f.name)}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</div>
         <div class="sub">per 100 g: ${r0(f.kcal)} kcal · P ${r1(f.protein)} · C ${r1(f.carbs)} · F ${r1(f.fat)}</div></div>
         <button class="x" data-del-food="${f.id}" aria-label="Delete food">🗑</button>
-      </li>`).join("")
-    : `<li class="muted small">No saved foods yet. Add one by barcode, photo, description or manually.</li>`;
+      </li>`).join("");
+  const common = extra.map((c) => `
+      <li class="clickable" data-common="${esc(c.key)}">
+        <div class="grow"><div class="name">${esc(c.name)}</div>
+        <div class="sub">${esc(c.serving_label)} ≈ ${r0(c.serving_g)} g · ${r0(c.kcal * c.serving_g / 100)} kcal · per 100 g: ${r0(c.kcal)} kcal · P ${r1(c.protein)}</div></div>
+        <span class="add-plus" aria-hidden="true">＋</span>
+      </li>`).join("");
+  let html = saved;
+  if (common) html += `<li class="list-heading">Common foods <span>typical values</span></li>${common}`;
+  if (!html) {
+    html = q
+      ? `<li class="muted small">Nothing found for "${esc(q)}". Add it with one of the options below.</li>`
+      : `<li class="muted small">Type a food, like "egg" or "banana". Foods you add are saved here so you can log them again in one tap.</li>`;
+  }
+  $("#food-results").innerHTML = html;
 }
 
 $("#food-results").addEventListener("click", async (e) => {
@@ -375,7 +412,15 @@ $("#food-results").addEventListener("click", async (e) => {
     return;
   }
   const li = e.target.closest("[data-food]");
-  if (li) openPortion(JSON.parse(li.dataset.food));
+  if (li) return openPortion(JSON.parse(li.dataset.food));
+  const common = e.target.closest("[data-common]");
+  if (common) {
+    try {
+      openPortion(await api(`/foods/common/${encodeURIComponent(common.dataset.common)}`, { method: "POST" }));
+    } catch (err) {
+      setError($("#add-error"), err);
+    }
+  }
 });
 
 function showDraft(d, title = "Check the values") {
@@ -395,7 +440,6 @@ function showDraft(d, title = "Check the values") {
   form.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-$("#manual-start").addEventListener("click", () => showDraft({ source: "manual" }, "New food (per 100 g)"));
 
 $("#draft").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -413,7 +457,8 @@ function openPortion(food) {
   state.selectedFood = food;
   const form = $("#portion");
   $("#portion-name").textContent = food.name;
-  $("#portion-per100").textContent = `${r0(food.kcal)} kcal / 100 g`;
+  $("#portion-per100").textContent = `${r0(food.kcal)} kcal / 100 g` +
+    (food.serving_label ? ` · ${food.serving_label} ≈ ${r0(food.serving_g)} g` : "");
   form.elements.grams.value = food.serving_g || 100;
   fillMealSelects();
   updatePortionPreview();
@@ -582,6 +627,108 @@ $("#label-photo").addEventListener("change", async (e) => {
     setError($("#add-error"), err);
   } finally {
     busy($("#add-loading"), false);
+  }
+});
+
+// Plate photo -> AI lists foods with grams and macros for that portion -> review, adjust, log all.
+let plateItems = [];
+
+$("#plate-photo").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  setError($("#add-error"));
+  $("#plate-result").hidden = true;
+  busy($("#add-loading"), true);
+  try {
+    const dataUrl = await resizeImage(file);
+    $("#plate-preview").src = dataUrl;
+    $("#plate-preview").hidden = false;
+    const plate = await api("/foods/plate", {
+      method: "POST",
+      body: { image: dataUrl.split(",")[1], media_type: "image/jpeg", hint: $("#plate-hint").value },
+    });
+    if (!plate.items.length) throw new Error(plate.notes || "No food found in that photo.");
+    // Keep the AI's macros per gram so changing the amount scales them.
+    plateItems = plate.items.map((it) => ({ ...it, on: true, perGram: Object.fromEntries(
+      ["kcal", "protein", "carbs", "fat", "fiber"].map((k) => [k, it.grams > 0 ? (it[k] ?? 0) / it.grams : 0])) }));
+    $("#plate-confidence").textContent = `${plate.confidence} confidence`;
+    $("#plate-notes").textContent = plate.notes;
+    renderPlate();
+    fillMealSelects();
+    $("#plate-result").hidden = false;
+    $("#plate-result").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    setError($("#add-error"), err);
+  } finally {
+    busy($("#add-loading"), false);
+  }
+});
+
+function plateMacros(it) {
+  return Object.fromEntries(Object.entries(it.perGram).map(([k, v]) => [k, v * it.grams]));
+}
+
+function renderPlate() {
+  $("#plate-items").innerHTML = plateItems.map((it, i) => {
+    const m = plateMacros(it);
+    return `<li class="${it.on ? "" : "off"}">
+      <input type="checkbox" data-plate-on="${i}" ${it.on ? "checked" : ""} aria-label="Include ${esc(it.name)}">
+      <div class="grow"><input class="plate-name" data-plate-name="${i}" value="${esc(it.name)}" aria-label="Food name">
+        <div class="sub">${r0(m.kcal)} kcal · P ${r1(m.protein)} · C ${r1(m.carbs)} · F ${r1(m.fat)}</div></div>
+      <label class="plate-grams"><input type="number" min="1" step="any" data-plate-grams="${i}" value="${r0(it.grams)}"> g</label>
+    </li>`;
+  }).join("");
+  updatePlateTotal();
+}
+
+function updatePlateTotal() {
+  const t = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  plateItems.filter((it) => it.on).forEach((it) => {
+    const m = plateMacros(it);
+    for (const k in t) t[k] += m[k];
+  });
+  $("#plate-total").textContent = `Total: ${r0(t.kcal)} kcal · P ${r1(t.protein)} g · C ${r1(t.carbs)} g · F ${r1(t.fat)} g`;
+}
+
+$("#plate-items").addEventListener("input", (e) => {
+  const el = e.target;
+  if (el.dataset.plateGrams) {
+    plateItems[el.dataset.plateGrams].grams = Number(el.value) || 0;
+    const m = plateMacros(plateItems[el.dataset.plateGrams]);
+    el.closest("li").querySelector(".sub").textContent = `${r0(m.kcal)} kcal · P ${r1(m.protein)} · C ${r1(m.carbs)} · F ${r1(m.fat)}`;
+    updatePlateTotal();
+  } else if (el.dataset.plateName) {
+    plateItems[el.dataset.plateName].name = el.value;
+  }
+});
+
+$("#plate-items").addEventListener("change", (e) => {
+  if (e.target.dataset.plateOn === undefined) return;
+  plateItems[e.target.dataset.plateOn].on = e.target.checked;
+  e.target.closest("li").classList.toggle("off", !e.target.checked);
+  updatePlateTotal();
+});
+
+$("#plate-result").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const meal = new FormData(e.target).get("meal");
+  const chosen = plateItems.filter((it) => it.on && it.grams > 0 && it.name.trim());
+  if (!chosen.length) return setError($("#add-error"), "Tick at least one food to log.");
+  state.addMeal = meal;
+  try {
+    for (const it of chosen) {
+      const m = plateMacros(it);
+      await api("/log", {
+        method: "POST",
+        body: { name: it.name.trim(), grams: it.grams, meal, day: state.day,
+                kcal: r1(m.kcal), protein: r1(m.protein), carbs: r1(m.carbs), fat: r1(m.fat), fiber: r1(m.fiber) },
+      });
+    }
+    toast(`Logged ${chosen.length} item${chosen.length > 1 ? "s" : ""} to ${cap(meal)}`);
+    go("today");
+  } catch (err) {
+    setError($("#add-error"), err);
   }
 });
 
@@ -1019,7 +1166,10 @@ async function boot() {
   del.elements.username.hidden = state.me.has_password;
   del.elements.username.required = !state.me.has_password;
   document.body.classList.toggle("no-ai", !state.me.ai_enabled);
-  $$("[data-mode=photo], [data-mode=describe], [data-rmode=ai], .ai-only").forEach((el) => {
+  // Without an AI key, hide the AI ways to add food instead of showing options that can't work.
+  $$("#add-modes .ai-opt").forEach((el) => (el.hidden = !state.me.ai_enabled));
+  $("#ai-off-note").hidden = state.me.ai_enabled;
+  $$("[data-rmode=ai], .ai-only").forEach((el) => {
     if (!state.me.ai_enabled && el.tagName === "BUTTON") {
       el.disabled = true;
       el.title = "Set ANTHROPIC_API_KEY on the server to enable AI features";

@@ -217,20 +217,31 @@
         <!-- ADD FOOD -->
         <section id="view-add" class="view" hidden>
           <h2>Add food <span class="muted small" id="add-target"></span></h2>
-          <div class="seg" id="add-modes" role="tablist">
-            <button data-mode="search" class="on">My foods</button>
-            <button data-mode="barcode">Barcode</button>
-            <button data-mode="photo">Label photo</button>
-            <button data-mode="describe">Describe</button>
-            <button data-mode="manual">Manual</button>
-            <button data-mode="quick">Quick add</button>
-          </div>
-
-          <div class="mode" data-mode="search">
-            <input type="search" id="food-search" placeholder="Search your saved foods…">
+          <div id="add-home">
+            <input type="search" id="food-search" placeholder="🔍 Search foods you've saved before…">
             <ul class="list" id="food-results"></ul>
+
+            <p class="section-label">Add something new</p>
+            <div class="add-options" id="add-modes">
+              <button data-mode="plate" class="ai-opt"><span class="ao-icon">🍽️</span><span><b>Photo of your plate</b><small>AI spots each food and estimates the portions</small></span></button>
+              <button data-mode="barcode"><span class="ao-icon">📦</span><span><b>Scan a barcode</b><small>For packaged products from the shop</small></span></button>
+              <button data-mode="photo" class="ai-opt"><span class="ao-icon">🏷️</span><span><b>Photo of a nutrition label</b><small>AI reads the values off the package</small></span></button>
+              <button data-mode="describe" class="ai-opt"><span class="ao-icon">💬</span><span><b>Describe what you ate</b><small>Type it in words and AI estimates it</small></span></button>
+              <button data-mode="manual"><span class="ao-icon">✍️</span><span><b>Type in the values</b><small>Copy calories and macros per 100 g from a package</small></span></button>
+              <button data-mode="quick"><span class="ao-icon">⚡</span><span><b>Just log the numbers</b><small>Calories and macros for one meal, without saving the food</small></span></button>
+            </div>
+            <p class="muted small" id="ai-off-note" hidden>Photo and AI options appear once an Anthropic API key is set on the server.</p>
           </div>
 
+          <div id="add-panel" hidden>
+            <button class="btn link small back-link" type="button" id="add-back">← Other ways to add</button>
+            <h3 id="add-panel-title"></h3>
+          <div class="mode" data-mode="plate" hidden>
+            <p class="muted small">Take a photo of your meal from above. AI lists each food with an estimated amount. You can fix anything before logging.</p>
+            <label class="btn primary block">📸 Take / choose photo<input type="file" accept="image/*" capture="environment" id="plate-photo" hidden></label>
+            <input id="plate-hint" placeholder="Optional: what's in it (e.g. 'pasta pesto with chicken')">
+            <img id="plate-preview" class="preview" alt="" hidden>
+          </div>
           <div class="mode" data-mode="barcode" hidden>
             <p class="muted small">Point your camera at the barcode, or type the number.</p>
             <div class="scanner" id="scanner" hidden><video id="scan-video" playsinline muted></video></div>
@@ -260,8 +271,7 @@
           </div>
 
           <div class="mode" data-mode="manual" hidden>
-            <p class="muted small">Copy the values per 100 g from the package.</p>
-            <button class="btn primary block" id="manual-start">Enter values</button>
+            <p class="muted small">Copy the values per 100 g from the package. The food is saved so you can log it again later.</p>
           </div>
 
           <div class="mode" data-mode="quick" hidden>
@@ -276,6 +286,16 @@
               <button class="btn primary span2" type="submit">Log it</button>
             </form>
           </div>
+          </div>
+          <!-- Plate photo results -->
+          <form id="plate-result" class="card stack" hidden>
+            <div class="card-head"><h3>What's on your plate</h3><span class="badge" id="plate-confidence"></span></div>
+            <p class="muted small" id="plate-notes"></p>
+            <ul class="list plate-items" id="plate-items"></ul>
+            <p class="portion-preview" id="plate-total"></p>
+            <label>Meal <select name="meal" class="meal-select"></select></label>
+            <button class="btn primary" type="submit">Log this meal</button>
+          </form>
 
           <p class="loading" id="add-loading" hidden>Working on it…</p>
           <p class="error" id="add-error" role="alert"></p>

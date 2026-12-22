@@ -154,3 +154,26 @@ async def test_index_links_versioned_assets_and_disables_stale_cache(app):
     assert resp.headers["cache-control"] == "no-cache"
     _, resp = await app.asgi_client.get("/static/js/app.js")
     assert resp.headers["cache-control"] == "no-cache"
+
+
+async def test_common_foods_search_and_pick(client):
+    _, resp = await client.get("/api/foods/common?q=egg")
+    assert resp.json[0]["name"] == "Egg, whole (boiled or raw)"
+    assert resp.json[0]["serving_g"] == 50 and resp.json[0]["serving_label"] == "1 egg"
+    _, resp = await client.get("/api/foods/common?q=kipfilet")  # Dutch alias
+    assert resp.json[0]["name"] == "Chicken breast (cooked)"
+    _, resp = await client.get("/api/foods/common?q=e")  # too short
+    assert resp.json == []
+
+    _, first = await client.post("/api/foods/common/egg", json={})
+    assert first.status == 200 and first.json["source"] == "common" and first.json["kcal"] == 143
+    _, again = await client.post("/api/foods/common/egg", json={})
+    assert again.json["id"] == first.json["id"]  # picked twice -> one saved food
+    _, saved = await client.get("/api/foods?q=egg")
+    assert [f["name"] for f in saved.json] == ["Egg, whole (boiled or raw)"]
+
+    _, resp = await client.post("/api/log", json={"food_id": first.json["id"], "grams": 100, "meal": "breakfast"})
+    assert resp.status == 201 and resp.json["kcal"] == 143
+
+    _, resp = await client.post("/api/foods/common/not-a-food", json={})
+    assert resp.status == 404

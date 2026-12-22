@@ -1,4 +1,5 @@
-"""Saved foods and the four ways to look one up: manual, barcode, label photo, AI estimate.
+"""Saved foods, the built-in common foods, and the ways to look one up: manual, barcode,
+label photo, plate photo, AI estimate.
 
 Lookups return a *draft*; nothing is saved until the user confirms it via POST /api/foods.
 """
@@ -17,11 +18,11 @@ from ..libs import db
 from ..libs.llm import LLMError
 from ..libs.validation import body, image, num, text
 from ..libs.web import ServiceUnavailable, require_llm
-from . import ai, openfoodfacts
+from . import ai, common, openfoodfacts
 
 bp = Blueprint("foods", url_prefix="/api/foods")
 
-SOURCES = {"manual", "barcode", "label_photo", "ai_estimate"}
+SOURCES = {"manual", "barcode", "label_photo", "ai_estimate", "common"}
 SOURCE_BADGES = {"barcode": "scanner", "label_photo": "label_reader", "ai_estimate": "food_detective"}
 
 
@@ -54,6 +55,36 @@ async def list_foods(request: Request):
         request.ctx.user_id, q, q,
     )
     return json(rows)
+
+
+@bp.get("/common")
+@login_required
+async def search_common(request: Request):
+    """Everyday foods with typical values, for when the user hasn't saved a food yet."""
+    return json(common.search(request.args.get("q", "")))
+
+
+@bp.post("/common/<key:str>")
+@login_required
+async def save_common(request: Request, key: str):
+    """Pick a common food: reuse the user's copy if they picked it before, otherwise save it.
+    Saving it means it shows up under their saved foods next time."""
+    item = common.get(key)
+    if not item:
+        raise NotFound("Unknown food.")
+    conn, uid = request.app.ctx.db, request.ctx.user_id
+    food = await db.fetch_one(
+        conn, "SELECT * FROM foods WHERE user_id = ? AND source = 'common' AND name = ?", uid, item["name"]
+    )
+    if not food:
+        fid = await db.execute(
+            conn,
+            """INSERT INTO foods (user_id, name, source, kcal, protein, carbs, fat, fiber, serving_g)
+               VALUES (?, ?, 'common', ?, ?, ?, ?, ?, ?)""",
+            uid, item["name"], item["kcal"], item["protein"], item["carbs"], item["fat"], item["fiber"], item["serving_g"],
+        )
+        food = await db.fetch_one(conn, "SELECT * FROM foods WHERE id = ?", fid)
+    return json({**food, "serving_label": item["serving_label"]})
 
 
 @bp.post("/")
@@ -111,6 +142,19 @@ async def read_label(request: Request):
     img, media_type = image(data)
     try:
         return json(await ai.read_label(llm, img, media_type, text(data, "hint", 200, required=False) or ""))
+    except LLMError as e:
+        raise ServiceUnavailable(str(e))
+
+
+@bp.post("/plate")
+@login_required
+async def estimate_plate(request: Request):
+    """Photo of a meal -> list of foods with estimated grams and macros, to review before logging."""
+    llm = require_llm(request)
+    data = body(request)
+    img, media_type = image(data)
+    try:
+        return json(await ai.estimate_plate(llm, img, media_type, text(data, "hint", 200, required=False) or ""))
     except LLMError as e:
         raise ServiceUnavailable(str(e))
 

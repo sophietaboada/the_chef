@@ -1,4 +1,5 @@
-"""AI food lookups: read a nutrition label photo, or estimate macros from a description.
+"""AI food lookups: read a nutrition label photo, estimate a plate from a photo, or estimate
+macros from a description.
 Only the image or description is sent to the model, never the user's profile.
 """
 
@@ -38,6 +39,43 @@ ESTIMATE_PROMPT = """Estimate the nutrition per 100 g for this food, as eaten:
 
 Use typical values from standard food composition tables. If it's a composite dish, estimate the
 whole dish per 100 g. Set serving_g to a typical portion. Be honest about uncertainty in confidence."""
+
+
+class PlateItem(BaseModel):
+    name: str = Field(description="Short food name, e.g. 'Grilled chicken breast'")
+    grams: float = Field(description="Estimated weight of this food on the plate, in grams")
+    kcal: float = Field(description="kcal for this portion (not per 100 g)")
+    protein: float = Field(description="grams of protein in this portion")
+    carbs: float = Field(description="grams of carbohydrate in this portion")
+    fat: float = Field(description="grams of fat in this portion")
+    fiber: float | None = Field(default=None, description="grams of fiber in this portion")
+
+
+class PlateEstimate(BaseModel):
+    items: list[PlateItem] = Field(description="Each distinct food visible, including sauces and drinks")
+    confidence: Literal["high", "medium", "low"]
+    notes: str = Field(description="One short sentence on assumptions (hidden ingredients, portion size)")
+
+
+PLATE_PROMPT = """This is a photo of a meal someone is about to eat. List each distinct food you can see
+(including sauces, dressings, oils you can see, and drinks), estimate how many grams of each are on the
+plate, and give the nutrition for that portion, not per 100 g.
+
+Judge portion size from the plate, cutlery and hands for scale. Use typical values from standard food
+composition tables and assume ordinary home cooking when you can't tell (for example a little oil for
+fried food). If something is hidden or unclear, make a sensible guess and mention it in notes.
+If the photo doesn't show food, return no items, confidence "low", and say so in notes.
+{hint}"""
+
+
+async def estimate_plate(llm: StructuredLLM, image_b64: str, media_type: str, hint: str = "") -> dict:
+    hint_text = f"Extra context from the user: <hint>{hint}</hint>" if hint else ""
+    content = [
+        {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}},
+        {"type": "text", "text": PLATE_PROMPT.format(hint=hint_text)},
+    ]
+    plate = await llm.parse(content, PlateEstimate, effort="medium")
+    return plate.model_dump()
 
 
 async def read_label(llm: StructuredLLM, image_b64: str, media_type: str, hint: str = "") -> dict:

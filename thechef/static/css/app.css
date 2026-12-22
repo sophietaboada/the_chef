@@ -349,3 +349,39 @@ input[type=checkbox] { width: auto; }
 .ob-targets .t-protein { background: #d6336c; }
 .ob-targets .t-carbs { background: #1c7ed6; }
 .ob-targets .t-fat { background: #e67700; }
+
+/* Add food: ways to add something new */
+#food-search { margin-bottom: 4px; }
+.add-options { display: grid; gap: 8px; margin-top: 6px; }
+.add-options button {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+  font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow);
+}
+.add-options button:active { transform: scale(.99); }
+.add-options b { display: block; }
+.add-options small { display: block; color: var(--muted); font-size: .85rem; }
+.ao-icon {
+  flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+  font-size: 1.35rem; background: var(--accent-soft);
+}
+#add-panel h3 { margin: 4px 0 8px; font-size: 1.2rem; }
+#add-panel .mode { display: flex; flex-direction: column; gap: 10px; }
+#add-panel .mode[hidden] { display: none; }
+
+/* Plate photo review */
+.plate-items li { gap: 10px; }
+.plate-items li.off { opacity: .45; }
+.plate-items input[type=checkbox] { width: 20px; height: 20px; flex: none; }
+.plate-name { padding: 6px 8px; font-weight: 600; background: transparent; border-color: transparent; }
+.plate-name:focus { background: var(--surface-2); }
+.plate-grams { flex-direction: row; align-items: center; gap: 4px; flex: none; color: var(--muted); }
+.plate-grams input { width: 76px; padding: 6px 8px; text-align: right; }
+
+/* Search results: heading between saved and common foods */
+.list li.list-heading {
+  display: block; padding: 12px 0 4px; border-bottom: none; font-size: .8rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+}
+.list-heading span { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.add-plus { color: var(--accent); font-size: 1.3rem; font-weight: 700; padding: 0 6px; }
