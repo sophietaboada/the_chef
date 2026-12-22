@@ -44,10 +44,11 @@ When served over HTTPS, set `THECHEF_SECURE_COOKIES=true`.
 | **Goals** | Mifflin-St Jeor BMR × job activity factor + MET-based exercise energy → daily kcal. Protein 1.6-2.0 g/kg depending on goal, fat ~27 % of kcal, carbs the remainder, fiber 14 g / 1000 kcal. |
 | **Food lookup** | 1) saved foods, 2) **barcode** → [Open Food Facts](https://world.openfoodfacts.org), 3) **label photo** → Claude reads the nutrition table, 4) **describe** → Claude estimates, 5) **manual** entry, 6) **quick add** of raw macros. Lookups produce a draft you confirm before saving. |
 | **Diary** | Per-meal log, calorie ring, macro bars vs. goals, browse previous days. |
+| **Allergies** | Pick allergies and intolerances (gluten, dairy, lactose, eggs, nuts, fish, shellfish, soy, sesame…) plus any other foods. Recipes swap unsafe ingredients for a safe alternative or are left out; AI and Spoonacular are told to avoid them too. |
 | **Recipes** | Built-in low-cal / high-protein recipe book sorted by protein per 100 kcal, with filters; "what I have" pantry matching; **online search** via Spoonacular (exact macros, needs a free key) or TheMealDB (free, macros estimated by AI); AI recipe ideas that fit what's left of today's macros; **⭐ save** any AI or online recipe to your own recipe book (then it shows up in search and pantry matching); "I cooked this" logs it. |
 | **Game** | XP and chef-themed levels, daily logging streak, 3 rotating daily quests, 13 badges, level-up celebration. XP is idempotent (no farming by deleting and re-adding). |
 | **AI** | Works with Claude (`ANTHROPIC_API_KEY`, default model `claude-opus-5-5`) or OpenAI (`OPENAI_API_KEY`, default model `gpt-5.5`). If both keys are set, Claude is used unless `THECHEF_AI_PROVIDER=openai`. Without a key the AI options are hidden. |
-| **Privacy** | Hashed passwords (scrypt), hashed session tokens, per-user data isolation, data export (JSON), full account deletion. AI calls send only the photo or text you submit, never your profile. |
+| **Privacy** | Hashed passwords (scrypt), hashed session tokens, per-user data isolation, data export (JSON), full account deletion. AI calls send only the photo or text you submit, plus your allergies and intolerances for AI recipe ideas; never the rest of your profile. |
 
 ## Project layout
 

@@ -83,7 +83,10 @@ function go(view) {
   window.scrollTo(0, 0);
   if (view === "today") loadToday();
   if (view === "me") loadMe();
-  if (view === "recipes" && !$("#recipe-list").children.length) browseRecipes();
+  if (view === "recipes") {
+    loadAvoid().catch(() => {});
+    if (!$("#recipe-list").children.length) browseRecipes();
+  }
   if (view === "add") {
     $("#add-target").textContent = `→ ${cap(state.addMeal)}, ${dayLabel(state.day)}`;
     fillMealSelects();
@@ -843,6 +846,7 @@ function renderRecipes(list) {
           <div><h3>${esc(r.title)} ${recipeBadge(r)}</h3>
             <div class="stats">${macros}${r.minutes ? `<span>⏱ ${r.minutes} min</span>` : ""}${r.servings ? `<span>🍽 ${r0(r.servings)}</span>` : ""}</div>
             ${r.macros_estimated && hasMacros(r) ? `<div class="est">≈ macros estimated by AI</div>` : ""}
+            ${r.swaps?.length ? `<div class="swaps">🔄 Swapped for you: ${r.swaps.map((s) => `${esc(s.from)} → <b>${esc(s.to)}</b>`).join(", ")}</div>` : ""}
             ${r.missing ? `<div class="small"><span class="have">✓ ${r.have.map(esc).join(", ") || "—"}</span>${r.missing.length ? ` · <span class="missing">need ${r.missing.map(esc).join(", ")}</span>` : ""}</div>` : ""}
           </div>
         </div>
@@ -850,7 +854,8 @@ function renderRecipes(list) {
       </div>
       <div class="body" hidden>
         <h4>Ingredients</h4>
-        <ul>${r.ingredients.map((g) => `<li>${esc(g.name)} ${g.amount ? `<span class="muted">${esc(g.amount)}</span>` : ""}</li>`).join("")}</ul>
+        <ul>${r.ingredients.map((g) => `<li>${esc(g.name)} ${g.amount ? `<span class="muted">${esc(g.amount)}</span>` : ""}${g.was ? ` <span class="muted small">(instead of ${esc(g.was)})</span>` : ""}</li>`).join("")}</ul>
+        ${r.swaps?.length ? `<p class="muted small">Steps still use the original names, so read them with the swaps above. Macros may differ slightly. Check labels for traces.</p>` : ""}
         <h4>Steps</h4>
         <ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
         ${r.source_url ? `<p class="small"><a href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">Original recipe ↗</a></p>` : ""}
@@ -998,6 +1003,7 @@ async function loadMe() {
   renderTargets(p.targets);
   renderSports(p.sports);
   renderWeight(weights);
+  loadAvoid().catch(() => {});
 
   $("#badges").innerHTML = game.badges.map((b) => `
     <div class="badge-tile ${b.earned_at ? "" : "locked"}" title="${esc(b.description)}">
@@ -1077,11 +1083,79 @@ $("#sports").addEventListener("click", async (e) => {
   }
 });
 
+// ---------- allergies & intolerances ----------
+// One editor markup ([data-avoid-editor]) used in onboarding and under Me.
+
+async function loadAvoid() {
+  state.avoid = await api("/profile/avoid");
+  $$("[data-avoid-editor]").forEach(fillAvoidEditor);
+  renderAvoidBanner();
+  return state.avoid;
+}
+
+function fillAvoidEditor(ed) {
+  const a = state.avoid;
+  ed.querySelector("[data-avoid-chips]").innerHTML = a.options.map((o) =>
+    `<button type="button" class="chip ${a.allergens.includes(o.key) ? "on" : ""}" data-key="${o.key}" aria-pressed="${a.allergens.includes(o.key)}">${esc(o.label)}</button>`).join("");
+  ed.querySelector("[data-avoid-other]").value = a.other.join(", ");
+}
+
+document.addEventListener("click", (e) => {
+  const chip = e.target.closest("[data-avoid-chips] .chip");
+  if (!chip) return;
+  chip.classList.toggle("on");
+  chip.setAttribute("aria-pressed", chip.classList.contains("on"));
+});
+
+async function saveAvoid(ed) {
+  state.avoid = await api("/profile/avoid", {
+    method: "PUT",
+    body: {
+      allergens: [...ed.querySelectorAll("[data-avoid-chips] .chip.on")].map((c) => c.dataset.key),
+      other: ed.querySelector("[data-avoid-other]").value,
+    },
+  });
+  $$("[data-avoid-editor]").forEach(fillAvoidEditor);
+  renderAvoidBanner();
+  $("#recipe-list").innerHTML = ""; // recipes reload with the new list next time
+}
+
+function avoidLabels() {
+  const a = state.avoid;
+  if (!a) return [];
+  const label = Object.fromEntries(a.options.map((o) => [o.key, o.label]));
+  return [...a.allergens.map((k) => label[k]), ...a.other];
+}
+
+function renderAvoidBanner() {
+  const labels = avoidLabels();
+  $("#avoid-banner").innerHTML = labels.length
+    ? `🛡️ Avoiding <b>${labels.map(esc).join(", ")}</b>: recipes are adapted for you. <a href="#" data-edit-avoid>Change</a>`
+    : `🥜 Any allergies or intolerances? <a href="#" data-edit-avoid>Add them</a> and recipes will avoid them.`;
+  $("#avoid-banner").hidden = false;
+}
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-edit-avoid]")) return;
+  e.preventDefault();
+  go("me");
+  setTimeout(() => $("#avoid-card").scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+});
+
+$("[data-avoid-save]").addEventListener("click", async (e) => {
+  try {
+    await saveAvoid(e.target.closest("[data-avoid-editor]"));
+    toast("Saved. Recipes now avoid these.");
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
 // ---------- onboarding ----------
 // A separate, step-by-step flow for new accounts. The daily app (Today, Add, Recipes, Me) only
 // opens once it's done; afterwards everything is edited under Me.
 
-const OB_STEPS = ["ob-name", "ob-body", "ob-life", "ob-sports", "ob-done"];
+const OB_STEPS = ["ob-name", "ob-body", "ob-life", "ob-sports", "ob-avoid", "ob-done"];
 
 function showOnboarding() {
   $("#view-intro").hidden = true;
@@ -1146,11 +1220,21 @@ $("#ob-sport-list").addEventListener("click", async (e) => {
 });
 
 $("#ob-sports-next").addEventListener("click", async () => {
+  await loadAvoid();
+  obGo(4);
+});
+
+$("#ob-avoid-next").addEventListener("click", async (e) => {
+  try {
+    await saveAvoid(e.target.closest(".ob-step").querySelector("[data-avoid-editor]"));
+  } catch (err) {
+    return toast(err.message, true);
+  }
   const t = (await api("/profile")).targets;
   $("#ob-done-title").textContent = `You're all set, ${state.me.first_name}!`;
   $("#ob-targets").innerHTML = [["kcal", "kcal / day"], ["protein", "g protein"], ["carbs", "g carbs"], ["fat", "g fat"]]
     .map(([k, l]) => `<div class="t-${k}"><b>${t[k]}</b><span>${l}</span></div>`).join("");
-  obGo(4);
+  obGo(5);
 });
 
 $("#ob-finish").addEventListener("click", enterApp);

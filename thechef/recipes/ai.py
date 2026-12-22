@@ -1,4 +1,4 @@
-"""AI recipe ideas. Sends only ingredients, preferences and a calorie/protein budget."""
+"""AI recipe ideas. Sends only ingredients, preferences, foods to avoid and a calorie/protein budget."""
 
 from __future__ import annotations
 
@@ -33,23 +33,28 @@ PROMPT = """Suggest {count} easy, low-calorie, high-protein recipes.
 
 Ingredients available: {ingredients}
 Preferences or restrictions: {preferences}
+Allergies and intolerances - must avoid completely: {avoid}
 Remaining budget for this meal (approximate): {budget}
 
 Rules:
 - Prioritise protein density (aim for 25 g+ protein per serving under 500 kcal).
 - Use mostly the available ingredients; assume basic pantry staples (oil, salt, spices) exist.
 - Keep it simple: under 30 minutes, few steps, home-kitchen equipment.
-- Macros are per serving and must be realistic for the listed amounts."""
+- Macros are per serving and must be realistic for the listed amounts.
+- Never use an ingredient the person must avoid, or a product that usually contains it (for gluten:
+  regular pasta, bread, soy sauce, normal oats; for dairy: butter, cheese, whey). Use a safe
+  substitute and name it explicitly, e.g. "gluten-free pasta", "lactose-free yogurt"."""
 
 
 async def suggest(llm: LLM, ingredients: list[str], preferences: str,
-                  budget: dict | None, count: int = 3) -> list[dict]:
+                  budget: dict | None, count: int = 3, avoid: list[str] | None = None) -> list[dict]:
     budget_text = f"{budget['kcal']} kcal, aim for {budget['protein']} g protein" if budget else "not specified"
     prompt = PROMPT.format(
         count=count,
         ingredients=", ".join(ingredients) if ingredients else "anything common",
         preferences=preferences or "none",
         budget=budget_text,
+        avoid=", ".join(avoid) if avoid else "none",
     )
     result = await llm.parse(prompt, AIRecipes, effort="medium")
     out = []

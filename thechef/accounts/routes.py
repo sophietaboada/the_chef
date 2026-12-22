@@ -15,7 +15,7 @@ from .sessions import login_required
 bp = Blueprint("accounts", url_prefix="/api")
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
-USER_TABLES = ("user_identities", "profiles", "sports", "weight_log", "foods", "food_log", "saved_recipes", "xp_events", "badges")
+USER_TABLES = ("user_identities", "profiles", "sports", "weight_log", "foods", "food_log", "saved_recipes", "xp_events", "badges", "food_avoid")
 
 
 @bp.post("/auth/signup")

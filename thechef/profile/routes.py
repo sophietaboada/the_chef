@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from sanic import Blueprint, Request, json
+from sanic.exceptions import BadRequest
 
 from .. import nutrition
 from ..accounts.sessions import login_required
@@ -12,6 +13,7 @@ from ..gamification import engine as game
 from ..gamification.rules import XP
 from ..libs import db
 from ..libs.validation import body, choice, day, num, text
+from ..nutrition import allergens
 from . import service
 
 bp = Blueprint("profile", url_prefix="/api")
@@ -97,3 +99,26 @@ async def log_weight(request: Request):
     if count >= 10:
         news += await game.unlock(conn, uid, "weigh_in_10")
     return json({"ok": True, "news": news})
+
+
+# ---------- allergies & intolerances ----------
+
+def _avoid_json(avoid) -> dict:
+    return {"allergens": avoid.allergens, "other": avoid.other, "options": allergens.options()}
+
+
+@bp.get("/profile/avoid")
+@login_required
+async def get_avoid(request: Request):
+    return json(_avoid_json(await service.load_avoid(request.app.ctx.db, request.ctx.user_id)))
+
+
+@bp.put("/profile/avoid")
+@login_required
+async def put_avoid(request: Request):
+    data = body(request)
+    if not isinstance(data.get("allergens", []), list):
+        raise BadRequest("'allergens' must be a list.")
+    avoid = allergens.parse(data.get("allergens"), data.get("other"))
+    await service.save_avoid(request.app.ctx.db, request.ctx.user_id, avoid)
+    return json(_avoid_json(avoid))

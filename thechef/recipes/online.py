@@ -93,7 +93,8 @@ def parse_spoonacular(item: dict) -> dict:
 
 async def spoonacular_search(http: httpx.AsyncClient, api_key: str, *, query: str = "",
                              ingredients: list[str] | None = None, max_kcal: float | None = None,
-                             min_protein: float | None = None, number: int = 10) -> list[dict]:
+                             min_protein: float | None = None, number: int = 10,
+                             intolerances: list[str] | None = None, exclude: list[str] | None = None) -> list[dict]:
     params: dict = {
         "number": number,
         "addRecipeInformation": "true",
@@ -106,6 +107,10 @@ async def spoonacular_search(http: httpx.AsyncClient, api_key: str, *, query: st
     if ingredients:
         params["includeIngredients"] = ",".join(ingredients)
         params["sort"] = "max-used-ingredients"
+    if intolerances:
+        params["intolerances"] = ",".join(intolerances)
+    if exclude:
+        params["excludeIngredients"] = ",".join(exclude)
     if max_kcal is not None:
         params["maxCalories"] = int(max_kcal)
     if min_protein is not None:

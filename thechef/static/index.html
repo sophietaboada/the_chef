@@ -51,7 +51,7 @@
 
     <!-- Onboarding (first time after sign-up; separate from the daily app) -->
     <section id="view-onboarding" class="onboarding" hidden>
-      <div class="ob-progress" id="ob-progress" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="ob-progress" id="ob-progress" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
 
       <form class="ob-step" id="ob-name">
         <div class="ob-emoji">👋</div>
@@ -120,6 +120,18 @@
           <button class="btn span2" type="submit">Add sport</button>
         </form>
         <button class="btn primary block big" type="button" id="ob-sports-next">Next</button>
+      </div>
+
+      <div class="ob-step" id="ob-avoid" hidden>
+        <div class="ob-emoji">🥜</div>
+        <h2>Any allergies or intolerances?</h2>
+        <p class="muted">Tap what you can't eat. Recipes will swap or leave out those ingredients. You can skip this.</p>
+        <div class="avoid-editor stack" data-avoid-editor>
+          <div class="chips avoid-chips" data-avoid-chips></div>
+        <label>Anything else you don't eat? <input data-avoid-other placeholder="e.g. mushrooms, coriander" maxlength="300"></label>
+        </div>
+        <button class="btn primary block big" type="button" id="ob-avoid-next">Next</button>
+        <button class="btn link" type="button" data-ob-back>← Back</button>
       </div>
 
       <div class="ob-step" id="ob-done" hidden>
@@ -335,6 +347,7 @@
         <!-- RECIPES -->
         <section id="view-recipes" class="view" hidden>
           <h2>Recipes</h2>
+          <p class="avoid-banner small" id="avoid-banner" hidden></p>
           <div class="seg" id="recipe-modes">
             <button data-rmode="browse" class="on">Low-cal, high-protein</button>
             <button data-rmode="pantry">What I have</button>
@@ -451,6 +464,16 @@
               </label>
               <button class="btn primary span2" type="submit">Add sport</button>
             </form>
+          </div>
+
+          <div class="card stack" id="avoid-card">
+            <h3>Allergies & intolerances</h3>
+            <p class="muted small">Recipes swap these ingredients for a safe alternative, or are left out when there isn't one. Always check product labels too.</p>
+            <div class="avoid-editor stack" data-avoid-editor>
+              <div class="chips avoid-chips" data-avoid-chips></div>
+              <label>Anything else you don't eat? <input data-avoid-other placeholder="e.g. mushrooms, coriander" maxlength="300"></label>
+              <button class="btn primary" type="button" data-avoid-save>Save</button>
+            </div>
           </div>
 
           <div class="card stack" id="weight-card" hidden>

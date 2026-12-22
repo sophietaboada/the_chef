@@ -386,3 +386,14 @@ input[type=checkbox] { width: auto; }
 }
 .list-heading span { font-weight: 400; text-transform: none; letter-spacing: 0; }
 .add-plus { color: var(--accent); font-size: 1.3rem; font-weight: 700; padding: 0 6px; }
+
+/* Allergies & intolerances */
+.avoid-chips .chip { font-size: .9rem; padding: 6px 12px; }
+.avoid-chips .chip.on::before { content: "✕ "; }
+.avoid-banner {
+  margin: 0 0 10px; padding: 8px 12px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.avoid-banner a { color: var(--accent); }
+.swaps { margin: 6px 0 0; font-size: .85rem; color: var(--text); }
+.swaps b { color: var(--accent); }

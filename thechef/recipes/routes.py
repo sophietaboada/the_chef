@@ -15,7 +15,8 @@ from ..gamification.rules import XP
 from ..libs.llm import LLMError
 from ..libs.validation import body, choice, day, num, text
 from ..libs.web import ServiceUnavailable, require_llm
-from ..profile.service import load_targets
+from ..nutrition import allergens
+from ..profile.service import load_avoid, load_targets
 from . import ai, library, online, search
 
 bp = Blueprint("recipes", url_prefix="/api/recipes")
@@ -40,9 +41,15 @@ def opt_num(args, key: str) -> float | None:
         raise BadRequest(f"'{key}' must be a number.")
 
 
+async def avoid_for(request: Request) -> allergens.Avoid:
+    return await load_avoid(request.app.ctx.db, request.ctx.user_id)
+
+
 async def all_recipes(request: Request) -> list[dict]:
-    """Built-in catalog + this user's saved recipe book."""
-    return search.BUILT_IN + await library.list_saved(request.app.ctx.db, request.ctx.user_id)
+    """Built-in catalog + this user's saved recipe book, adapted to their allergies:
+    unsafe ingredients swapped where possible, recipes that can't be made safe left out."""
+    recipes = search.BUILT_IN + await library.list_saved(request.app.ctx.db, request.ctx.user_id)
+    return allergens.adapt_all(recipes, await avoid_for(request))
 
 
 def recipe_from_body(r: dict) -> dict:
@@ -117,6 +124,7 @@ async def online_recipes(request: Request):
     ingredients = ingredient_list(a.get("ingredients", ""))[:8]
     max_kcal, min_protein = opt_num(a, "max_kcal"), opt_num(a, "min_protein")
     http = request.app.ctx.http
+    avoid = await avoid_for(request)
     note = None
     try:
         if source == "spoonacular":
@@ -124,10 +132,13 @@ async def online_recipes(request: Request):
             if not key:
                 raise ServiceUnavailable("Spoonacular is off. Set SPOONACULAR_API_KEY to enable it.")
             results = await online.spoonacular_search(
-                http, key, query=query, ingredients=ingredients, max_kcal=max_kcal, min_protein=min_protein
+                http, key, query=query, ingredients=ingredients, max_kcal=max_kcal, min_protein=min_protein,
+                intolerances=avoid.spoonacular(), exclude=avoid.other,
             )
+            results = allergens.adapt_all(results, avoid)
         elif source == "mealdb":
-            results = await online.mealdb_search(http, query=query, ingredients=ingredients)
+            results = allergens.adapt_all(await online.mealdb_search(http, query=query, ingredients=ingredients),
+                                          avoid)
             llm = request.app.ctx.llm
             if llm and results:
                 try:
@@ -174,12 +185,15 @@ async def ai_recipes(request: Request):
         if view["remaining"]:
             r = view["remaining"]
             budget = {"kcal": max(150, round(r["kcal"])), "protein": max(0, round(r["protein"]))}
+    avoid = await avoid_for(request)
     try:
         results = await ai.suggest(llm, ingredient_list(data.get("ingredients")),
-                                   text(data, "preferences", 200, required=False) or "", budget)
+                                   text(data, "preferences", 200, required=False) or "", budget,
+                                   avoid=avoid.labels())
     except LLMError as e:
         raise ServiceUnavailable(str(e))
-    return json({"recipes": results, "budget": budget})
+    # Safety net: the model was told to avoid these, but check its ingredient lists anyway.
+    return json({"recipes": allergens.adapt_all(results, avoid), "budget": budget})
 
 
 # ---------- saved recipe book ----------

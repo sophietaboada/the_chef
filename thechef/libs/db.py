@@ -138,6 +138,13 @@ CREATE TABLE IF NOT EXISTS badges (
     earned_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (user_id, code)
 );
+
+CREATE TABLE IF NOT EXISTS food_avoid (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    allergens  TEXT NOT NULL DEFAULT '[]',   -- JSON list of allergen keys (nutrition/allergens.py)
+    other      TEXT NOT NULL DEFAULT '[]',   -- JSON list of other foods to avoid
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 
