@@ -13,7 +13,7 @@ _ids = itertools.count()
 @pytest.fixture
 def settings(tmp_path):
     return Settings(db_path=str(tmp_path / "test.db"), model="claude-opus-5-5",
-                    ai_enabled=False, secure_cookies=False, allow_signup=True)
+                    ai_provider=None, secure_cookies=False, allow_signup=True)
 
 
 @pytest.fixture

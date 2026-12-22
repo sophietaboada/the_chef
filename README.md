@@ -14,7 +14,7 @@ it works in any desktop or phone browser and can be added to the iPhone home scr
 uv sync                       # creates .venv and installs dependencies
 
 # 2. Optional: enable AI features and online recipes
-cp .env.example .env          # then set ANTHROPIC_API_KEY and/or SPOONACULAR_API_KEY
+cp .env.example .env          # then set ANTHROPIC_API_KEY or OPENAI_API_KEY, and/or SPOONACULAR_API_KEY
 
 # 3. Run
 uv run python -m thechef --dev          # http://127.0.0.1:8000
@@ -46,6 +46,7 @@ When served over HTTPS, set `THECHEF_SECURE_COOKIES=true`.
 | **Diary** | Per-meal log, calorie ring, macro bars vs. goals, browse previous days. |
 | **Recipes** | Built-in low-cal / high-protein recipe book sorted by protein per 100 kcal, with filters; "what I have" pantry matching; **online search** via Spoonacular (exact macros, needs a free key) or TheMealDB (free, macros estimated by AI); AI recipe ideas that fit what's left of today's macros; **⭐ save** any AI or online recipe to your own recipe book (then it shows up in search and pantry matching); "I cooked this" logs it. |
 | **Game** | XP and chef-themed levels, daily logging streak, 3 rotating daily quests, 13 badges, level-up celebration. XP is idempotent (no farming by deleting and re-adding). |
+| **AI** | Works with Claude (`ANTHROPIC_API_KEY`, default model `claude-opus-5-5`) or OpenAI (`OPENAI_API_KEY`, default model `gpt-5.5`). If both keys are set, Claude is used unless `THECHEF_AI_PROVIDER=openai`. Without a key the AI options are hidden. |
 | **Privacy** | Hashed passwords (scrypt), hashed session tokens, per-user data isolation, data export (JSON), full account deletion. AI calls send only the photo or text you submit, never your profile. |
 
 ## Project layout

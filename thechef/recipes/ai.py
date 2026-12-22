@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from ..libs.llm import StructuredLLM
+from ..libs.llm import LLM
 
 
 class RecipeIngredient(BaseModel):
@@ -42,7 +42,7 @@ Rules:
 - Macros are per serving and must be realistic for the listed amounts."""
 
 
-async def suggest(llm: StructuredLLM, ingredients: list[str], preferences: str,
+async def suggest(llm: LLM, ingredients: list[str], preferences: str,
                   budget: dict | None, count: int = 3) -> list[dict]:
     budget_text = f"{budget['kcal']} kcal, aim for {budget['protein']} g protein" if budget else "not specified"
     prompt = PROMPT.format(
@@ -84,7 +84,7 @@ Return one entry per recipe, using its index.
 {recipes}"""
 
 
-async def estimate_macros(llm: StructuredLLM, recipes: list[dict]) -> list[dict]:
+async def estimate_macros(llm: LLM, recipes: list[dict]) -> list[dict]:
     """Fills kcal/protein/carbs/fat/servings/minutes in place (one model call for the batch)."""
     if not recipes:
         return recipes

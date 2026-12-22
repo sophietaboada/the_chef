@@ -17,7 +17,7 @@ from .foods.openfoodfacts import HEADERS as OFF_HEADERS
 from .foods.routes import bp as foods_bp
 from .gamification.routes import bp as gamification_bp
 from .libs import db
-from .libs.llm import StructuredLLM
+from .libs.llm import make_llm
 from .profile.routes import bp as profile_bp
 from .recipes.routes import bp as recipes_bp
 
@@ -47,7 +47,7 @@ def create_app(settings: Settings | None = None, name: str = "TheChef") -> Sanic
     async def setup(app: Sanic):
         app.ctx.db = await db.connect(settings.db_path)
         app.ctx.http = httpx.AsyncClient(timeout=10, headers=OFF_HEADERS)
-        app.ctx.llm = StructuredLLM(settings.model) if settings.ai_enabled else None
+        app.ctx.llm = make_llm(settings)
 
     @app.after_server_stop
     async def teardown(app: Sanic):

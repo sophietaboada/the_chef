@@ -28,8 +28,8 @@ class FakeLLM:
 @pytest.fixture
 async def ai_client(settings, monkeypatch):
     FakeLLM.calls = []
-    monkeypatch.setattr(app_module, "StructuredLLM", FakeLLM)
-    app = create_app(replace(settings, ai_enabled=True), name="TheChefPlate")
+    monkeypatch.setattr(app_module, "make_llm", lambda s: FakeLLM(s.model))
+    app = create_app(replace(settings, ai_provider="anthropic"), name="TheChefPlate")
     c = app.asgi_client
     _, resp = await c.post("/api/auth/signup", json={"username": "plate", "password": "correct-horse"})
     c.cookies = {"thechef_session": resp.cookies["thechef_session"]}

@@ -1172,7 +1172,7 @@ async function boot() {
   $$("[data-rmode=ai], .ai-only").forEach((el) => {
     if (!state.me.ai_enabled && el.tagName === "BUTTON") {
       el.disabled = true;
-      el.title = "Set ANTHROPIC_API_KEY on the server to enable AI features";
+      el.title = "Set ANTHROPIC_API_KEY or OPENAI_API_KEY on the server to enable AI features";
     }
   });
   if (!state.me.has_profile) return showOnboarding();

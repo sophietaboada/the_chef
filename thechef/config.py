@@ -25,11 +25,23 @@ def _bool(name: str, default: bool) -> bool:
     return os.environ.get(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _ai_provider() -> str | None:
+    """THECHEF_AI_PROVIDER if set, else whichever key is present (Anthropic first)."""
+    has = {
+        "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")),
+        "openai": bool(os.environ.get("OPENAI_API_KEY")),
+    }
+    chosen = os.environ.get("THECHEF_AI_PROVIDER", "").strip().lower()
+    if chosen in has:
+        return chosen if has[chosen] else None
+    return next((name for name, ok in has.items() if ok), None)
+
+
 @dataclass(frozen=True)
 class Settings:
     db_path: str
     model: str
-    ai_enabled: bool
+    ai_provider: str | None  # "anthropic", "openai" or None (AI off)
     secure_cookies: bool
     allow_signup: bool
     spoonacular_key: str | None = None
@@ -37,6 +49,11 @@ class Settings:
     public_url: str | None = None
     google_client_id: str | None = None
     google_client_secret: str | None = None
+    openai_model: str = "gpt-5.5"
+
+    @property
+    def ai_enabled(self) -> bool:
+        return self.ai_provider is not None
 
     @property
     def google_enabled(self) -> bool:
@@ -48,9 +65,8 @@ class Settings:
         return cls(
             db_path=os.environ.get("THECHEF_DB_PATH", str(ROOT / "data" / "thechef.db")),
             model=os.environ.get("THECHEF_MODEL", "claude-opus-5-5"),
-            ai_enabled=bool(
-                os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")
-            ),
+            ai_provider=_ai_provider(),
+            openai_model=os.environ.get("THECHEF_OPENAI_MODEL", "gpt-5.5"),
             secure_cookies=_bool("THECHEF_SECURE_COOKIES", False),
             allow_signup=_bool("THECHEF_ALLOW_SIGNUP", True),
             spoonacular_key=os.environ.get("SPOONACULAR_API_KEY") or None,

@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ..libs.llm import StructuredLLM
+from ..libs.llm import LLM
 
 
 class FoodDraft(BaseModel):
@@ -68,7 +68,7 @@ If the photo doesn't show food, return no items, confidence "low", and say so in
 {hint}"""
 
 
-async def estimate_plate(llm: StructuredLLM, image_b64: str, media_type: str, hint: str = "") -> dict:
+async def estimate_plate(llm: LLM, image_b64: str, media_type: str, hint: str = "") -> dict:
     hint_text = f"Extra context from the user: <hint>{hint}</hint>" if hint else ""
     content = [
         {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}},
@@ -78,7 +78,7 @@ async def estimate_plate(llm: StructuredLLM, image_b64: str, media_type: str, hi
     return plate.model_dump()
 
 
-async def read_label(llm: StructuredLLM, image_b64: str, media_type: str, hint: str = "") -> dict:
+async def read_label(llm: LLM, image_b64: str, media_type: str, hint: str = "") -> dict:
     hint_text = f"Extra context from the user: <hint>{hint}</hint>" if hint else ""
     content = [
         {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}},
@@ -88,6 +88,6 @@ async def read_label(llm: StructuredLLM, image_b64: str, media_type: str, hint: 
     return {**draft.model_dump(), "source": "label_photo"}
 
 
-async def estimate(llm: StructuredLLM, description: str) -> dict:
+async def estimate(llm: LLM, description: str) -> dict:
     draft = await llm.parse(ESTIMATE_PROMPT.format(description=description), FoodDraft, effort="medium")
     return {**draft.model_dump(), "source": "ai_estimate"}
