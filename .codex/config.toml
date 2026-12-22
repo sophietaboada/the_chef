@@ -1,0 +1,8 @@
+# Project Codex settings. Shared rules live in AGENTS.md, not here.
+
+# Web search is off by default for every Codex agent.
+# Only product-lead and nutrition-specialist turn it on, in "cached" mode
+# (answers from OpenAI's search index, no live requests to websites).
+# If a Codex version ignores web_search in agent files, those two simply get
+# no search, which fails safe.
+web_search = "disabled"
