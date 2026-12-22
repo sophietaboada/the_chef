@@ -76,7 +76,7 @@ def search(recipes: list[dict], q: str = "", max_kcal: float | None = None,
     return sorted(out, key=lambda r: r["protein_per_100kcal"], reverse=True)
 
 
-def by_pantry(recipes: list[dict], pantry: list[str], max_missing: int = 2) -> list[dict]:
+def by_pantry(recipes: list[dict], pantry: list[str], max_missing: int = 2, min_results: int = 5) -> list[dict]:
     pantry = [p for p in pantry if p.strip()]
     out = []
     for r in recipes:
@@ -85,7 +85,11 @@ def by_pantry(recipes: list[dict], pantry: list[str], max_missing: int = 2) -> l
             continue
         have = [n for n in needed if any(_matches(p, n) for p in pantry)]
         missing = [n for n in needed if n not in have]
-        if not have or len(missing) > max_missing:
+        if not have:
             continue
         out.append({**r, "have": have, "missing": missing, "match": round(len(have) / len(needed), 2)})
-    return sorted(out, key=lambda r: (len(r["missing"]), -(r.get("protein_per_100kcal") or 0)))
+    out.sort(key=lambda r: (len(r["missing"]), -len(r["have"]), -(r.get("protein_per_100kcal") or 0)))
+    close = [r for r in out if len(r["missing"]) <= max_missing]
+    # Nothing (or little) is a near-complete match: still show the closest ones, so the user
+    # sees what they could make with a few extra ingredients instead of an empty page.
+    return close if len(close) >= min_results else out[:max(min_results, len(close))]

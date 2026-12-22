@@ -117,8 +117,10 @@ async def get_avoid(request: Request):
 @login_required
 async def put_avoid(request: Request):
     data = body(request)
-    if not isinstance(data.get("allergens", []), list):
+    if not isinstance(data.get("allergens") or [], list):
         raise BadRequest("'allergens' must be a list.")
+    if not isinstance(data.get("other") or [], (list, str)):
+        raise BadRequest("'other' must be text or a list.")
     avoid = allergens.parse(data.get("allergens"), data.get("other"))
     await service.save_avoid(request.app.ctx.db, request.ctx.user_id, avoid)
     return json(_avoid_json(avoid))

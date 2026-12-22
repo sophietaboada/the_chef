@@ -35,6 +35,7 @@ class Targets:
     fiber: int
     exercise_kcal_per_day: int
     bmi: float
+    floor_applied: bool = False  # True when the minimum-calorie floor raised kcal above the goal formula
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -77,6 +78,7 @@ def compute_targets(profile: dict, sports: list[dict], today: date | None = None
     else:
         kcal = tdee
     floor = {"male": 1500, "female": 1200}.get(profile["sex"], 1350)
+    floor_applied = kcal < floor
     kcal = max(kcal, floor)
 
     # For high BMI, base protein on the weight at BMI 27 to avoid unrealistic targets.
@@ -98,6 +100,7 @@ def compute_targets(profile: dict, sports: list[dict], today: date | None = None
         fiber=round(fiber),
         exercise_kcal_per_day=round(ex),
         bmi=round(bmi, 1),
+        floor_applied=floor_applied,
     )
 
 

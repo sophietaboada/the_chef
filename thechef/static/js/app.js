@@ -57,7 +57,7 @@ function toast(msg, isError = false) {
   el.className = "toast" + (isError ? " err" : "");
   el.textContent = msg;
   $("#toasts").append(el);
-  setTimeout(() => el.remove(), 3600);
+  setTimeout(() => el.remove(), Math.max(3600, msg.length * 60)); // longer messages stay longer
 }
 
 function busy(el, on) {
@@ -91,6 +91,7 @@ function go(view) {
     $("#add-target").textContent = `→ ${cap(state.addMeal)}, ${dayLabel(state.day)}`;
     fillMealSelects();
     setAddMode("home");
+    $("#food-search").value = ""; // start fresh, don't show the last search
     searchFoods();
   }
 }
@@ -240,6 +241,7 @@ async function refreshGame() {
   $("#lvl-title").textContent = g.title;
   $("#xp-fill").style.width = `${g.progress * 100}%`;
   $("#streak").textContent = g.streak;
+  state.game = g;
   if (state.level !== null && g.level > state.level) {
     $("#levelup-title").textContent = g.title;
     $("#levelup").hidden = false;
@@ -247,6 +249,19 @@ async function refreshGame() {
   state.level = g.level;
   return g;
 }
+// Phones have no hover tooltips, so tapping the header chips explains them.
+$("#level-chip").addEventListener("click", () => {
+  const g = state.game;
+  if (!g) return;
+  toast(`Level ${g.level}, ${g.title}: ${g.next_level_xp - g.xp} XP to level ${g.level + 1}. ` +
+        "Earn XP by logging food, finishing daily quests and cooking recipes.");
+});
+$("#streak-chip").addEventListener("click", () => {
+  const s = state.game?.streak ?? 0;
+  toast(s ? `🔥 ${s}-day streak! Log something every day to keep it going.`
+          : "🔥 Your logging streak. Log food today to start one.");
+});
+
 $("#levelup-close").addEventListener("click", () => ($("#levelup").hidden = true));
 
 // ---------- today ----------
@@ -367,7 +382,14 @@ $("#add-back").addEventListener("click", () => {
 let searchTimer;
 $("#food-search").addEventListener("input", () => {
   clearTimeout(searchTimer);
+  clearTimeout(aiTimer);
   searchTimer = setTimeout(searchFoods, 200);
+});
+$("#food-search").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  clearTimeout(searchTimer);
+  searchFoods();
 });
 
 // Search: your saved foods first, then built-in common foods (typical values) you haven't saved yet.
@@ -375,10 +397,16 @@ let searchSeq = 0;
 async function searchFoods() {
   const q = $("#food-search").value.trim();
   const seq = ++searchSeq;
-  const [foods, commons] = await Promise.all([
-    api(`/foods?q=${encodeURIComponent(q)}`),
-    q.length >= 2 ? api(`/foods/common?q=${encodeURIComponent(q)}`) : Promise.resolve([]),
-  ]);
+  let foods, commons;
+  try {
+    [foods, commons] = await Promise.all([
+      api(`/foods?q=${encodeURIComponent(q)}`),
+      q.length >= 2 ? api(`/foods/common?q=${encodeURIComponent(q)}`) : Promise.resolve([]),
+    ]);
+  } catch (err) {
+    if (seq === searchSeq) $("#food-results").innerHTML = `<li class="muted small">Couldn't search right now (${esc(err.message)}). Try again.</li>`;
+    return;
+  }
   if (seq !== searchSeq) return; // a newer search already finished
   const savedNames = new Set(foods.map((f) => f.name.toLowerCase()));
   const extra = commons.filter((c) => !savedNames.has(c.name.toLowerCase()));
@@ -394,14 +422,55 @@ async function searchFoods() {
         <div class="sub">${esc(c.serving_label)} ≈ ${r0(c.serving_g)} g · ${r0(c.kcal * c.serving_g / 100)} kcal · per 100 g: ${r0(c.kcal)} kcal · P ${r1(c.protein)}</div></div>
         <span class="add-plus" aria-hidden="true">＋</span>
       </li>`).join("");
-  let html = saved;
+  let html = saved && !q ? `<li class="list-heading">Your foods <span>tap to log again</span></li>${saved}` : saved;
   if (common) html += `<li class="list-heading">Common foods <span>typical values</span></li>${common}`;
+  const ai = state.me?.ai_enabled && q.length >= 3;
+  if (html && ai) {
+    html += `<li class="clickable ai-ask" data-ai-ask><span class="ao-icon">✨</span><div class="grow"><div class="name">Not what you mean?</div><div class="sub">Let AI estimate “${esc(q)}”</div></div></li>`;
+  }
   if (!html) {
-    html = q
-      ? `<li class="muted small">Nothing found for "${esc(q)}". Add it with one of the options below.</li>`
-      : `<li class="muted small">Type a food, like "egg" or "banana". Foods you add are saved here so you can log them again in one tap.</li>`;
+    if (ai) {
+      html = `<li class="ai-ask" id="ai-guess"><span class="ao-icon">✨</span><div class="grow"><div class="name">Not in the list, asking AI…</div><div class="sub">Estimating “${esc(q)}”</div></div></li>`;
+      clearTimeout(aiTimer);
+      aiTimer = setTimeout(() => aiGuess(q, seq), aiCache.has(q.toLowerCase()) ? 0 : 900); // wait until typing stops
+    } else {
+      html = q
+        ? `<li class="muted small">Nothing found for "${esc(q)}". Add it with one of the options below.</li>`
+        : `<li class="muted small">Type a food, like "egg" or "banana". Foods you add are saved here so you can log them again in one tap.</li>`;
+    }
   }
   $("#food-results").innerHTML = html;
+}
+
+// No match -> ask AI to estimate what was typed. Each query is asked once (cached) to save cost.
+let aiTimer;
+const aiCache = new Map();
+async function aiGuess(q, seq) {
+  if (seq !== searchSeq) return; // the user kept typing
+  const key = q.toLowerCase();
+  let pending = aiCache.get(key); // the in-flight (or finished) request, so repeats never call twice
+  if (!pending) {
+    pending = api("/foods/estimate", { method: "POST", body: { description: q } });
+    aiCache.set(key, pending);
+    pending.catch(() => aiCache.delete(key)); // a failure can be retried
+  }
+  let draft;
+  try {
+    draft = await pending;
+  } catch (err) {
+    if (seq === searchSeq) $("#food-results").innerHTML = `<li class="muted small">Nothing found for "${esc(q)}", and AI couldn't estimate it (${esc(err.message)}). Try other words or use an option below.</li>`;
+    return;
+  }
+  if (seq !== searchSeq) return;
+  const per = draft.serving_g ? `≈ ${r0(draft.serving_g)} g portion · ${r0(draft.kcal * draft.serving_g / 100)} kcal · ` : "";
+  $("#food-results").innerHTML = `
+    <li class="list-heading">AI estimate <span>not in your foods yet</span></li>
+    <li class="clickable" data-ai-draft='${esc(JSON.stringify(draft))}'>
+      <div class="grow"><div class="name">✨ ${esc(draft.name)}</div>
+      <div class="sub">${per}per 100 g: ${r0(draft.kcal)} kcal · P ${r1(draft.protein)} · C ${r1(draft.carbs)} · F ${r1(draft.fat)}${draft.confidence === "low" ? " · low confidence" : ""}</div>
+      <div class="sub">Tap to check the values, then log it</div></div>
+      <span class="add-plus" aria-hidden="true">＋</span>
+    </li>`;
 }
 
 $("#food-results").addEventListener("click", async (e) => {
@@ -416,6 +485,13 @@ $("#food-results").addEventListener("click", async (e) => {
   }
   const li = e.target.closest("[data-food]");
   if (li) return openPortion(JSON.parse(li.dataset.food));
+  const aiDraft = e.target.closest("[data-ai-draft]");
+  if (aiDraft) return showDraft(JSON.parse(aiDraft.dataset.aiDraft), "AI estimate: check and save");
+  if (e.target.closest("[data-ai-ask]")) {
+    const q = $("#food-search").value.trim();
+    $("#food-results").innerHTML = `<li class="ai-ask"><span class="ao-icon">✨</span><div class="grow"><div class="name">Asking AI…</div><div class="sub">Estimating “${esc(q)}”</div></div></li>`;
+    return aiGuess(q, searchSeq);
+  }
   const common = e.target.closest("[data-common]");
   if (common) {
     try {
@@ -926,6 +1002,10 @@ $("#pantry-form").addEventListener("submit", async (e) => {
   try {
     const res = await api("/recipes/pantry", { method: "POST", body: { ingredients: $("#pantry-input").value } });
     renderRecipes(res.recipes);
+    if (res.recipes.length && res.recipes[0].missing.length > 2) {
+      $("#recipe-list").insertAdjacentHTML("afterbegin",
+        `<p class="muted small">No recipe uses only what you have, so these are the closest. Each one shows what you'd still need.</p>`);
+    }
   } catch (err) {
     setError($("#recipe-error"), err);
   }
@@ -1000,7 +1080,7 @@ async function loadMe() {
   const [p, game, weights] = await Promise.all([api("/profile"), refreshGame(), api("/weight")]);
   const form = $("#profile-form");
   if (p.profile) for (const k of ["first_name", "sex", "birth_year", "height_cm", "weight_kg", "job_activity", "goal"]) form.elements[k].value = p.profile[k] ?? "";
-  renderTargets(p.targets);
+  renderTargets(p.targets, p.profile?.goal);
   renderSports(p.sports);
   renderWeight(weights);
   loadAvoid().catch(() => {});
@@ -1014,14 +1094,27 @@ async function loadMe() {
     : `<li class="muted">Log food to start earning XP.</li>`;
 }
 
-function renderTargets(t) {
+function renderTargets(t, goal) {
   $("#targets-card").hidden = !t;
   if (!t) return;
-  $("#targets").innerHTML = [["kcal", "kcal"], ["protein", "protein g"], ["carbs", "carbs g"], ["fat", "fat g"]]
+  $("#targets").innerHTML = [["kcal", "kcal / day"], ["protein", "g protein"], ["carbs", "g carbs"], ["fat", "g fat"]]
     .map(([k, l]) => `<div><b>${t[k]}</b><span>${l}</span></div>`).join("");
+  const diff = Math.round(t.tdee - t.kcal);
+  const sportKcal = Math.round(t.exercise_kcal_per_day || 0);
+  const sports = sportKcal > 0 ? ` (sports add about ${sportKcal}, averaged over the week)` : "";
+  let why;
+  if (t.floor_applied && goal !== "gain") {
+    why = `Your goal is held at a safe minimum of ${t.kcal} kcal, close to (or above) what you burn, so weight will change slowly or not at all. Adding activity raises your burn; for a bigger change, talk to a doctor or dietitian.`;
+  } else if (goal === "lose") {
+    why = `Your goal is ${Math.abs(diff)} kcal below that, so you lose weight gradually.`;
+  } else if (goal === "gain") {
+    why = `Your goal is ${Math.abs(diff)} kcal above that, so you gain weight gradually.`;
+  } else {
+    why = "Your goal matches that, so your weight should stay about the same.";
+  }
   $("#targets-explain").textContent =
-    `Resting burn ${t.bmr} kcal · with job & training ≈ ${t.tdee} kcal/day (sports add ~${t.exercise_kcal_per_day}). BMI ${t.bmi}. ` +
-    `These are estimates; adjust if your weight trend says otherwise.`;
+    `On average you burn about ${t.tdee} kcal a day${sports}. ${why} ` +
+    `It's an estimate: if your weight doesn't change as expected after 2–3 weeks, adjust your details or goal.`;
 }
 
 const INTENSITY_ICONS = { light: "🧘", moderate: "🚴", vigorous: "🏃" };
@@ -1056,7 +1149,7 @@ $("#profile-form").addEventListener("submit", async (e) => {
     const p = await api("/profile", { method: "PUT", body: Object.fromEntries(new FormData(e.target)) });
     state.me.first_name = p.profile.first_name;
     renderHello();
-    renderTargets(p.targets);
+    renderTargets(p.targets, p.profile?.goal);
     toast("Profile saved");
     loadMe();
   } catch (err) {
@@ -1281,6 +1374,9 @@ async function boot() {
   // Without an AI key, hide the AI ways to add food instead of showing options that can't work.
   $$("#add-modes .ai-opt").forEach((el) => (el.hidden = !state.me.ai_enabled));
   $("#ai-off-note").hidden = state.me.ai_enabled;
+  $("#food-search").placeholder = state.me.ai_enabled
+    ? "🔍 Search a food. No match? AI estimates it"
+    : "🔍 Search a food, e.g. egg, banana, kipfilet";
   $$("[data-rmode=ai], .ai-only").forEach((el) => {
     if (!state.me.ai_enabled && el.tagName === "BUTTON") {
       el.disabled = true;

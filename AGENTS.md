@@ -39,7 +39,8 @@ uv run python -m thechef --dev   # run locally on http://127.0.0.1:8000
 3. **Allergens fail safe.** If an ingredient cannot be classified, treat it as unsafe for the
    user's allergies. A missed allergen is a safety bug, not a cosmetic one.
 4. **Privacy promise.** AI calls send only the photo or text the user submitted, plus allergies
-   for recipe ideas. Never send other profile data. Any change here needs product lead sign-off
+   for recipe ideas, and today's remaining kcal and protein when the user leaves "Fit what's
+   left" ticked. Never send other profile data. Any change here needs product lead sign-off
    and a README update.
 5. **Cache busting.** Any change to files in `thechef/static/` must bump the cache version in
    `thechef/static/js/sw.js`, so browsers never mix a new page with an old script.

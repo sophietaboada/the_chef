@@ -28,3 +28,10 @@ def test_daily_quests_deterministic_and_distinct():
     q = quests_for_day("2026-11-01")
     assert q == quests_for_day("2026-11-01")
     assert len({c for c, *_ in q}) == 3
+
+
+def test_pantry_falls_back_to_closest_recipes():
+    res = by_pantry(BUILT_IN, ["chicken", "broccoli", "rice"])
+    assert len(res) == 4  # every built-in recipe that uses any of these
+    assert any("chicken breast" in r["have"] for r in res)
+    assert [len(r["missing"]) for r in res] == sorted(len(r["missing"]) for r in res)

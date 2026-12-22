@@ -179,14 +179,14 @@
     <!-- Logged-in shell -->
     <div id="shell" hidden>
       <header class="topbar">
-        <div class="level-chip" title="Your level">
+        <button type="button" class="level-chip" id="level-chip" title="Your level">
           <span class="level-num" id="lvl-num">1</span>
           <div class="level-meta">
             <span class="level-title" id="lvl-title">Kitchen Rookie</span>
             <div class="xpbar"><div class="xpfill" id="xp-fill"></div></div>
           </div>
-        </div>
-        <div class="streak" title="Logging streak"><span>🔥</span><b id="streak">0</b></div>
+        </button>
+        <button type="button" class="streak" id="streak-chip" title="Logging streak"><span>🔥</span><b id="streak">0</b></button>
       </header>
 
       <main>
@@ -230,7 +230,7 @@
         <section id="view-add" class="view" hidden>
           <h2>Add food <span class="muted small" id="add-target"></span></h2>
           <div id="add-home">
-            <input type="search" id="food-search" placeholder="🔍 Search foods you've saved before…">
+            <input type="search" id="food-search" placeholder="🔍 Search a food, e.g. egg, banana, kipfilet" enterkeyhint="search" autocomplete="off">
             <ul class="list" id="food-results"></ul>
 
             <p class="section-label">Add something new</p>
@@ -493,7 +493,7 @@
 
           <div class="card stack">
             <h3>Account & privacy</h3>
-            <p class="muted small">Your data stays in this app's database. AI features send only the photo or text you submit, never your profile.</p>
+            <p class="muted small">Your data is stored in this app's database. AI features only see what you give them: a photo, a description, a food search that found nothing, or recipe ingredients and preferences. Recipe ideas also get your allergies and, if "Fit what's left" is ticked, today's remaining calories and protein. Online recipe search shares your search words and allergies with Spoonacular; barcode lookups send only the barcode to Open Food Facts. Nothing else from your profile or diary is shared.</p>
             <div class="row">
               <a class="btn" href="/api/me/export" download>⬇️ Export my data</a>
               <button class="btn" id="logout">Log out</button>

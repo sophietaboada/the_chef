@@ -397,3 +397,8 @@ input[type=checkbox] { width: auto; }
 .avoid-banner a { color: var(--accent); }
 .swaps { margin: 6px 0 0; font-size: .85rem; color: var(--text); }
 .swaps b { color: var(--accent); }
+
+/* header chips are buttons (tap to explain) */
+button.level-chip, button.streak { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.ai-ask { display: flex; align-items: center; gap: 10px; }
+.ai-ask .ao-icon { width: 36px; height: 36px; font-size: 1.1rem; }

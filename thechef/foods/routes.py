@@ -34,7 +34,7 @@ def food_values(data: dict) -> dict:
         "name": text(data, "name", 120),
         "brand": text(data, "brand", 80, required=False),
         "barcode": str(barcode) if barcode else None,
-        "source": data.get("source") if data.get("source") in SOURCES else "manual",
+        "source": data.get("source") if isinstance(data.get("source"), str) and data["source"] in SOURCES else "manual",
         "kcal": num(data, "kcal", 0, 900),
         "protein": num(data, "protein", 0, 100),
         "carbs": num(data, "carbs", 0, 100),

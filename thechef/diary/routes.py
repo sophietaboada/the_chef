@@ -9,7 +9,7 @@ from .. import nutrition
 from ..accounts.sessions import login_required
 from ..gamification import engine as game
 from ..libs import db
-from ..libs.validation import body, choice, day, num, text
+from ..libs.validation import body, choice, day, int_id, num, text
 from ..profile.service import load_targets
 from . import service
 
@@ -33,7 +33,7 @@ async def add_log(request: Request):
     conn, uid = request.app.ctx.db, request.ctx.user_id
 
     if data.get("food_id") is not None:
-        food = await db.fetch_one(conn, "SELECT * FROM foods WHERE id = ? AND user_id = ?", int(data["food_id"]), uid)
+        food = await db.fetch_one(conn, "SELECT * FROM foods WHERE id = ? AND user_id = ?", int_id(data, "food_id"), uid)
         if not food:
             raise NotFound("Food not found.")
         grams = num(data, "grams", 1, 5000)
