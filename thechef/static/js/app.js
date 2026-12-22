@@ -18,6 +18,7 @@ const state = {
   addMeal: defaultMeal(),
   selectedFood: null,
   recipeTag: null,
+  recipeMode: "fit",
 };
 
 // ---------- utils ----------
@@ -52,12 +53,21 @@ async function api(path, { method = "GET", body } = {}) {
   return data;
 }
 
-function toast(msg, isError = false) {
+function toast(msg, isError = false, action = null) {
   const el = document.createElement("div");
   el.className = "toast" + (isError ? " err" : "");
   el.textContent = msg;
+  if (action) {
+    el.classList.add("has-action");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "toast-action";
+    b.textContent = action.label;
+    b.addEventListener("click", () => { el.remove(); action.run(); });
+    el.append(" ", b);
+  }
   $("#toasts").append(el);
-  setTimeout(() => el.remove(), Math.max(3600, msg.length * 60)); // longer messages stay longer
+  setTimeout(() => el.remove(), Math.max(action ? 6000 : 3600, msg.length * 60)); // longer messages stay longer
 }
 
 function busy(el, on) {
@@ -85,7 +95,7 @@ function go(view) {
   if (view === "me") loadMe();
   if (view === "recipes") {
     loadAvoid().catch(() => {});
-    if (!$("#recipe-list").children.length) browseRecipes();
+    if (state.recipeMode === "fit" || !$("#recipe-list").children.length) setRecipeMode(state.recipeMode);
   }
   if (view === "add") {
     $("#add-target").textContent = `→ ${cap(state.addMeal)}, ${dayLabel(state.day)}`;
@@ -335,7 +345,80 @@ async function loadToday() {
       <button class="btn small" data-add-meal="${m}">+ Add to ${m}</button>
     </div>`;
   }).join("");
+  loadFit();
 }
+
+// ---------- "What fits today" ----------
+
+let fitSeq = 0;
+function fitHead(f) {
+  if (f.status === "done") return "🎉 You've hit your goals for today.";
+  if (f.status === "over") return "You've reached today's calorie goal. One day above or below doesn't matter much; your weekly trend is what counts.";
+  const p = f.remaining.protein >= 1 ? ` · ${r0(f.remaining.protein)} g protein` : "";
+  return `Still to go: ${r0(f.remaining.kcal)} kcal${p}`;
+}
+function fitRecipeRow(r, i) {
+  return `<li class="clickable" data-fit-recipe="${i}"><div class="grow"><div class="name">${esc(r.title)}</div>
+    <div class="sub">${r0(r.fit?.kcal ?? r.kcal)} kcal · ${r0(r.fit?.protein ?? r.protein)} g protein${r.minutes ? ` · ⏱ ${r.minutes} min` : ""}</div></div><span class="muted" aria-hidden="true">›</span></li>`;
+}
+async function loadFit() {
+  const seq = ++fitSeq;
+  const card = $("#fit-card");
+  let f;
+  try {
+    f = await api(`/recipes/fit?day=${state.day}`);
+  } catch {
+    if (seq === fitSeq) card.hidden = true; // no profile yet, or offline
+    return;
+  }
+  if (seq !== fitSeq) return;
+  state.fit = f;
+  const open = f.status === "open";
+  const foods = open ? (f.foods || []).slice(0, 4) : [];
+  const recipes = open ? (f.recipes || []).slice(0, 3) : [];
+  let html = `<b class="fit-head">${esc(fitHead(f))}</b>`;
+  if (foods.length || recipes.length) {
+    html += `<p class="muted small fit-sub">These fit:</p><ul class="list fit-list">`;
+    html += foods.map((x, i) => `<li class="clickable"><button type="button" class="fit-food" data-fit-food="${i}">
+        <span class="name">${esc(x.name)}</span>
+        <span class="sub">${r0(x.grams)} g · ${r0(x.kcal)} kcal · ${r0(x.protein)} g protein</span></button></li>`).join("");
+    html += recipes.map(fitRecipeRow).join("");
+    html += `</ul>`;
+  }
+  card.innerHTML = html;
+  card.hidden = false;
+}
+
+$("#fit-card").addEventListener("click", async (e) => {
+  const fb = e.target.closest("[data-fit-food]");
+  if (fb) {
+    const x = state.fit.foods[Number(fb.dataset.fitFood)];
+    fb.disabled = true;
+    try {
+      let id = x.food_id;
+      if (id == null) id = (await api(`/foods/common/${encodeURIComponent(x.key)}`, { method: "POST" })).id;
+      const entry = await api("/log", { method: "POST", body: { food_id: id, grams: x.grams, meal: defaultMeal(), day: state.day } });
+      toast(`Logged ${x.name} to ${cap(entry.meal || defaultMeal())}`, false, {
+        label: "Undo",
+        run: async () => {
+          try { await api(`/log/${entry.id}`, { method: "DELETE" }); } catch (err) { toast(err.message, true); }
+          loadToday();
+        },
+      });
+    } catch (err) {
+      toast(err.message, true);
+    }
+    return loadToday();
+  }
+  const rb = e.target.closest("[data-fit-recipe]");
+  if (rb) {
+    const idx = Number(rb.dataset.fitRecipe);
+    go("recipes");
+    await setRecipeMode("fit");
+    const body = $("#recipe-list").querySelectorAll(".recipe .body")[idx];
+    if (body) { body.hidden = false; body.closest(".recipe").scrollIntoView?.(); }
+  }
+});
 
 $("#meals").addEventListener("click", async (e) => {
   const del = e.target.closest("[data-del-log]");
@@ -392,6 +475,11 @@ $("#food-search").addEventListener("keydown", (e) => {
   searchFoods();
 });
 
+// "Previously eaten" card: open/closed is remembered per viewer; collapsed by default.
+function prevOpen() {
+  try { return localStorage.getItem("thechef.prevEatenOpen") === "1"; } catch { return false; }
+}
+
 // Search: your saved foods first, then built-in common foods (typical values) you haven't saved yet.
 let searchSeq = 0;
 async function searchFoods() {
@@ -412,7 +500,7 @@ async function searchFoods() {
   const extra = commons.filter((c) => !savedNames.has(c.name.toLowerCase()));
   const saved = foods.map((f) => `
       <li class="clickable" data-food='${esc(JSON.stringify(f))}'>
-        <div class="grow"><div class="name">${esc(f.name)}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</div>
+        <div class="grow"><div class="name">${esc(f.name)}${q ? ` <span class="eaten-tag">eaten before</span>` : ""}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</div>
         <div class="sub">${f.serving_g ? `${esc(servingName(f))} ≈ ${r0(f.serving_g)} g · ${r0(f.kcal * f.serving_g / 100)} kcal · ` : ""}per 100 g: ${r0(f.kcal)} kcal · P ${r1(f.protein)} · C ${r1(f.carbs)} · F ${r1(f.fat)}</div></div>
         <button class="x" data-del-food="${f.id}" aria-label="Delete food">🗑</button>
       </li>`).join("");
@@ -422,7 +510,11 @@ async function searchFoods() {
         <div class="sub">${esc(c.serving_label)} ≈ ${r0(c.serving_g)} g · ${r0(c.kcal * c.serving_g / 100)} kcal · per 100 g: ${r0(c.kcal)} kcal · P ${r1(c.protein)}</div></div>
         <span class="add-plus" aria-hidden="true">＋</span>
       </li>`).join("");
-  let html = saved && !q ? `<li class="list-heading">Your foods <span>tap to log again</span></li>${saved}` : saved;
+  let html = saved;
+  if (!q && foods.length) {
+    const open = prevOpen();
+    html = `<li class="prev-card"><button type="button" class="prev-toggle" data-prev-toggle aria-expanded="${open}"><span>🕘 Previously eaten (${foods.length})</span><span class="chev" aria-hidden="true">${open ? "▾" : "▸"}</span></button></li>${open ? saved : ""}`;
+  }
   if (common) html += `<li class="list-heading">Common foods <span>typical values</span></li>${common}`;
   const ai = state.me?.ai_enabled && q.length >= 3;
   if (html && ai) {
@@ -474,6 +566,10 @@ async function aiGuess(q, seq) {
 }
 
 $("#food-results").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-prev-toggle]")) {
+    try { localStorage.setItem("thechef.prevEatenOpen", prevOpen() ? "0" : "1"); } catch { /* storage unavailable */ }
+    return searchFoods();
+  }
   const del = e.target.closest("[data-del-food]");
   if (del) {
     e.stopPropagation();
@@ -861,11 +957,13 @@ const SOURCE_LABEL = { ai: "AI", spoonacular: "Spoonacular", mealdb: "TheMealDB"
 let lastRecipes = [];
 let onlineSource = "spoonacular";
 
-function setRecipeMode(mode) {
+async function setRecipeMode(mode) {
+  state.recipeMode = mode;
   $$("#recipe-modes button").forEach((b) => b.classList.toggle("on", b.dataset.rmode === mode));
   $$("#view-recipes .rmode").forEach((m) => (m.hidden = m.dataset.rmode !== mode));
   $("#recipe-list").innerHTML = "";
   setError($("#recipe-error"));
+  if (mode === "fit") await loadFitRecipes();
   if (mode === "browse") browseRecipes();
   if (mode === "online") setOnlineSource(onlineSource);
 }
@@ -889,6 +987,21 @@ let recipeTimer;
     recipeTimer = setTimeout(browseRecipes, 250);
   })
 );
+
+async function loadFitRecipes() {
+  const msg = $("#fit-line");
+  try {
+    const f = await api(`/recipes/fit?day=${state.day}`);
+    if (state.recipeMode !== "fit") return;
+    msg.textContent = fitHead(f);
+    renderRecipes(f.status === "open" ? f.recipes : []);
+    if (f.status === "open" && !f.recipes.length) $("#recipe-list").innerHTML = `<p class="muted small">Nothing fits right now. Try the other tabs.</p>`;
+  } catch (err) {
+    if (state.recipeMode !== "fit") return;
+    msg.textContent = "";
+    $("#recipe-list").innerHTML = `<p class="muted small">Set up your profile to see recipes that fit your day.</p>`;
+  }
+}
 
 async function browseRecipes() {
   const p = new URLSearchParams({ q: $("#recipe-q").value, max_kcal: $("#recipe-max").value, min_protein: $("#recipe-minp").value });

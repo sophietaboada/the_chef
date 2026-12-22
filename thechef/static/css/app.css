@@ -402,3 +402,29 @@ input[type=checkbox] { width: auto; }
 button.level-chip, button.streak { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .ai-ask { display: flex; align-items: center; gap: 10px; }
 .ai-ask .ao-icon { width: 36px; height: 36px; font-size: 1.1rem; }
+
+/* Previously eaten: collapsed card under the search box */
+.list li.prev-card { display: block; padding: 8px 0; }
+.prev-toggle {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px;
+  padding: 10px 14px; border-radius: 12px; border: 1px solid var(--accent-soft);
+  background: var(--accent-soft); color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.prev-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.eaten-tag {
+  display: inline-block; vertical-align: middle; padding: 1px 7px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); font-size: .68rem; font-weight: 600; white-space: nowrap;
+}
+
+/* What fits today */
+.fit-card .fit-head { display: block; }
+.fit-sub { margin: 8px 0 0; }
+.fit-list { margin-top: 4px; }
+.fit-food {
+  display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 44px; padding: 0;
+  background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.fit-food:disabled { opacity: .5; }
+.fit-line { font-weight: 600; margin: 8px 0; }
+.toast-action { margin-left: 8px; padding: 4px 10px; min-height: 32px; border-radius: 8px; border: 1px solid currentColor; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.toast.has-action { pointer-events: auto; animation: toast-in .25s ease; }

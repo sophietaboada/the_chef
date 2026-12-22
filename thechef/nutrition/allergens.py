@@ -43,6 +43,10 @@ ALLERGENS: dict[str, Allergen] = {
         r"barley|freekeh": ("brown rice",),
         r"spelt|rye|semolina": ("gluten-free flour mix",),
         r"seitan|beer|wheat": (),
+        # Everyday foods that are made with wheat: no swap, so they are hidden.
+        r"croissants?|baguettes?|sourdough|pizza|cakes?|biscuits?|cookies?|stroopwafels?|ontbijtkoek"
+        r"|kroket|frikandel|muesli|granola|crispbread|cornflakes"
+        r"|pancakes?|waffles?|crackers?|pastry|pies?|brioche|naan|chapati|pretzels?|gnocchi|dumplings?|malt": (),
     }, safe=r"gluten-free|rice noodles|corn tortillas"),
     "dairy": Allergen("Dairy (milk allergy)", "dairy", {
         _NOT_PLANT + r"milk": ("oat milk", "soy milk", "rice milk"),
@@ -82,6 +86,7 @@ ALLERGENS: dict[str, Allergen] = {
     "fish": Allergen("Fish", "seafood", {
         r"fish sauce": ("soy sauce",),
         r"salmon(?: fillet)?|tuna|canned tuna|cod|haddock|mackerel|sardines?|anchov(?:y|ies)|herring|trout|fish": (),
+        r"sushi": (),
     }),
     "shellfish": Allergen("Shellfish", "shellfish", {
         r"shrimps?|prawns?": ("chicken breast pieces", "firm tofu"),
@@ -92,12 +97,14 @@ ALLERGENS: dict[str, Allergen] = {
         r"soy milk": ("oat milk",),
         r"soy yogurt": ("coconut yogurt",),
         r"(?:firm |silken )?tofu|tempeh|edamame|soy(?:beans?)?": (),
+        r"sushi": (),
     }),
     "sesame": Allergen("Sesame", "sesame", {
         r"sesame oil": ("olive oil",),
         r"sesame seeds?": ("pumpkin seeds",),
         r"tahini": ("sunflower seed butter",),
         r"hummus": (),
+        r"sushi": (),
     }),
     "mustard": Allergen("Mustard", None, {r"mustard": ()}),
     "celery": Allergen("Celery", None, {r"celery|celeriac": ()}),

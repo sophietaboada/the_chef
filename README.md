@@ -106,6 +106,7 @@ GET    /foods/barcode/<code>   POST   /foods/label {image(base64), media_type, h
 POST   /foods/estimate {description}
 GET    /log?day=               POST   /log                 DELETE /log/<id>
 GET    /recipes?q=&max_kcal=&min_protein=&tag=
+GET    /recipes/fit?day=      what fits today, no AI: {remaining, status: open|done|over, recipes[<=3], foods[<=4]}
 POST   /recipes/pantry {ingredients}   POST /recipes/ai {ingredients?, preferences?, use_remaining?}
 GET    /recipes/online?source=spoonacular|mealdb&q=&ingredients=&max_kcal=&min_protein=
 GET    /recipes/saved          POST /recipes/saved {recipe}   DELETE /recipes/saved/<id>

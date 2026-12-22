@@ -13,11 +13,13 @@ from ..diary import service as diary
 from ..gamification import engine as game
 from ..gamification.rules import XP
 from ..libs.llm import LLMError
+from ..foods import common as common_foods
+from ..libs import db
 from ..libs.validation import body, choice, day, num, text
 from ..libs.web import ServiceUnavailable, require_llm
 from ..nutrition import allergens
 from ..profile.service import load_avoid, load_targets
-from . import ai, library, online, search
+from . import ai, fit, library, online, search
 
 bp = Blueprint("recipes", url_prefix="/api/recipes")
 
@@ -101,6 +103,32 @@ async def search_recipes(request: Request):
     a = request.args
     return json(search.search(await all_recipes(request), a.get("q", ""), opt_num(a, "max_kcal"),
                               opt_num(a, "min_protein"), a.get("tag") or None))
+
+
+@bp.get("/fit")
+@login_required
+async def fits_today(request: Request):
+    """What can still be eaten today: recipes and simple food portions that fit what's left."""
+    conn, uid = request.app.ctx.db, request.ctx.user_id
+    targets = await load_targets(conn, uid)
+    if not targets:
+        raise BadRequest("Set up your profile first so we know your goals.")
+    view = await diary.day_view(conn, uid, day(request.args.get("day")), targets)
+    state = fit.status(targets, view["totals"])
+    rem = fit.remaining(targets, view["totals"])
+    out = {"remaining": rem, "status": state, "recipes": [], "foods": []}
+    if state != "open":
+        return json(out)
+
+    avoid = await avoid_for(request)
+    saved = await db.fetch_all(conn, "SELECT * FROM foods WHERE user_id = ?", uid)
+    saved = [{**f, "food_id": f["id"], "saved": True} for f in saved]
+    common = [{**f, "saved": False} for f in common_foods.all_foods()]
+    # Fail safe: allergen-tagged and unclassifiable foods are dropped, never swapped.
+    safe = fit.safe_foods(common, avoid, saved)
+    out["recipes"] = fit.rank_recipes(await all_recipes(request), rem)
+    out["foods"] = fit.rank_foods(safe, rem)
+    return json(out)
 
 
 @bp.post("/pantry")

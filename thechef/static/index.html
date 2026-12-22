@@ -218,6 +218,8 @@
             <div class="macros" id="macro-bars"></div>
           </div>
 
+          <div class="card fit-card" id="fit-card" hidden></div>
+
           <div class="card">
             <div class="card-head"><h3>Daily quests</h3><span class="muted small" id="today-xp"></span></div>
             <ul class="quests" id="quests"></ul>
@@ -349,13 +351,18 @@
           <h2>Recipes</h2>
           <p class="avoid-banner small" id="avoid-banner" hidden></p>
           <div class="seg" id="recipe-modes">
-            <button data-rmode="browse" class="on">Low-cal, high-protein</button>
+            <button data-rmode="fit" class="on">Fits today</button>
+            <button data-rmode="browse">Low-cal, high-protein</button>
             <button data-rmode="pantry">What I have</button>
             <button data-rmode="online">🌍 Online</button>
             <button data-rmode="ai">AI ideas</button>
           </div>
 
-          <div class="rmode" data-rmode="browse">
+          <div class="rmode" data-rmode="fit">
+            <p class="fit-line" id="fit-line" aria-live="polite"></p>
+          </div>
+
+          <div class="rmode" data-rmode="browse" hidden>
             <input type="search" id="recipe-q" placeholder="Search (e.g. chicken, breakfast)…">
             <div class="row filters">
               <label>Max kcal <input id="recipe-max" type="number" min="0" placeholder="any"></label>
