@@ -68,6 +68,7 @@ main {
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
 .row > input { flex: 1 1 160px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.amount-row { display: grid; grid-template-columns: minmax(80px, 1fr) 2fr; gap: 10px; }
 .span2 { grid-column: span 2; }
 
 /* Forms */

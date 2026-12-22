@@ -382,7 +382,7 @@ async function searchFoods() {
   const saved = foods.map((f) => `
       <li class="clickable" data-food='${esc(JSON.stringify(f))}'>
         <div class="grow"><div class="name">${esc(f.name)}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</div>
-        <div class="sub">per 100 g: ${r0(f.kcal)} kcal · P ${r1(f.protein)} · C ${r1(f.carbs)} · F ${r1(f.fat)}</div></div>
+        <div class="sub">${f.serving_g ? `${esc(servingName(f))} ≈ ${r0(f.serving_g)} g · ${r0(f.kcal * f.serving_g / 100)} kcal · ` : ""}per 100 g: ${r0(f.kcal)} kcal · P ${r1(f.protein)} · C ${r1(f.carbs)} · F ${r1(f.fat)}</div></div>
         <button class="x" data-del-food="${f.id}" aria-label="Delete food">🗑</button>
       </li>`).join("");
   const common = extra.map((c) => `
@@ -453,13 +453,28 @@ $("#draft").addEventListener("submit", async (e) => {
   }
 });
 
+// Portion: "how much" in grams or in the food's own portion (1 egg, 1 slice…), converted to grams.
+function servingName(food) {
+  return food.serving_label || "1 serving";
+}
+
+function portionGrams() {
+  const form = $("#portion");
+  return (Number(form.elements.amount.value) || 0) * Number(form.elements.unit.value || 1);
+}
+
 function openPortion(food) {
   state.selectedFood = food;
   const form = $("#portion");
   $("#portion-name").textContent = food.name;
-  $("#portion-per100").textContent = `${r0(food.kcal)} kcal / 100 g` +
-    (food.serving_label ? ` · ${food.serving_label} ≈ ${r0(food.serving_g)} g` : "");
-  form.elements.grams.value = food.serving_g || 100;
+  $("#portion-per100").textContent = `${r0(food.kcal)} kcal / 100 g`;
+  const units = [];
+  if (food.serving_g) units.push(`<option value="${food.serving_g}">× ${esc(servingName(food))} (≈ ${r0(food.serving_g)} g)</option>`);
+  units.push(`<option value="1">grams</option>`);
+  form.elements.unit.innerHTML = units.join("");
+  form.elements.unit.selectedIndex = 0;
+  state.prevUnit = Number(form.elements.unit.value);
+  form.elements.amount.value = food.serving_g ? 1 : 100;
   fillMealSelects();
   updatePortionPreview();
   form.hidden = false;
@@ -469,22 +484,35 @@ function openPortion(food) {
 
 function updatePortionPreview() {
   const f = state.selectedFood;
-  const g = Number($("#portion").elements.grams.value) || 0;
+  const g = portionGrams();
   const k = g / 100;
+  const form = $("#portion");
+  const inGrams = form.elements.unit.value === "1";
   $("#portion-preview").textContent = f
-    ? `${r0(f.kcal * k)} kcal · P ${r1(f.protein * k)} g · C ${r1(f.carbs * k)} g · F ${r1(f.fat * k)} g`
+    ? `${inGrams ? "" : `≈ ${r0(g)} g · `}${r0(f.kcal * k)} kcal · P ${r1(f.protein * k)} g · C ${r1(f.carbs * k)} g · F ${r1(f.fat * k)} g`
     : "";
 }
-$("#portion").elements.grams.addEventListener("input", updatePortionPreview);
+$("#portion").elements.amount.addEventListener("input", updatePortionPreview);
+$("#portion").elements.unit.addEventListener("change", (e) => {
+  // Keep the same amount of food when switching unit: 2 eggs <-> 100 g.
+  const form = $("#portion");
+  const grams = (Number(form.elements.amount.value) || 0) * Number(state.prevUnit || 1);
+  const unit = Number(e.target.value);
+  form.elements.amount.value = unit === 1 ? Math.round(grams) : Math.round((grams / unit) * 100) / 100 || 1;
+  state.prevUnit = unit;
+  updatePortionPreview();
+});
 
 $("#portion").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
+  const grams = Math.round(portionGrams() * 10) / 10;
+  if (grams <= 0) return setError($("#add-error"), new Error("Enter how much you had."));
   state.addMeal = f.get("meal");
   try {
     await api("/log", {
       method: "POST",
-      body: { food_id: state.selectedFood.id, grams: f.get("grams"), meal: f.get("meal"), day: state.day },
+      body: { food_id: state.selectedFood.id, grams, meal: f.get("meal"), day: state.day },
     });
     e.target.hidden = true;
     go("today");

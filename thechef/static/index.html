@@ -227,8 +227,8 @@
               <button data-mode="barcode"><span class="ao-icon">📦</span><span><b>Scan a barcode</b><small>For packaged products from the shop</small></span></button>
               <button data-mode="photo" class="ai-opt"><span class="ao-icon">🏷️</span><span><b>Photo of a nutrition label</b><small>AI reads the values off the package</small></span></button>
               <button data-mode="describe" class="ai-opt"><span class="ao-icon">💬</span><span><b>Describe what you ate</b><small>Type it in words and AI estimates it</small></span></button>
-              <button data-mode="manual"><span class="ao-icon">✍️</span><span><b>Type in the values</b><small>Copy calories and macros per 100 g from a package</small></span></button>
-              <button data-mode="quick"><span class="ao-icon">⚡</span><span><b>Just log the numbers</b><small>Calories and macros for one meal, without saving the food</small></span></button>
+              <button data-mode="manual"><span class="ao-icon">📝</span><span><b>Save a food from its label</b><small>Copy the per-100 g values from a package. It’s saved, so next time you just search for it.</small></span></button>
+              <button data-mode="quick"><span class="ao-icon">🔢</span><span><b>Log a total you already know</b><small>For a whole meal, like a restaurant dish with calories on the menu. Logged once, not saved.</small></span></button>
             </div>
             <p class="muted small" id="ai-off-note" hidden>Photo and AI options appear once an AI key (Anthropic or OpenAI) is set on the server.</p>
           </div>
@@ -275,9 +275,9 @@
           </div>
 
           <div class="mode" data-mode="quick" hidden>
-            <p class="muted small">Log macros straight to today without saving a food.</p>
+            <p class="muted small">Enter the totals for everything you ate, for example from a menu or a meal kit. It’s added to your diary once and not saved as a food. To log a food again later, use <b>Save a food from its label</b> instead.</p>
             <form id="quick-form" class="grid2">
-              <label class="span2">Name <input name="name" required></label>
+              <label class="span2">What was it? <input name="name" required placeholder="e.g. Pad thai at Wok to Walk"></label>
               <label>kcal <input name="kcal" type="number" step="any" min="0" required></label>
               <label>Protein g <input name="protein" type="number" step="any" min="0" required></label>
               <label>Carbs g <input name="carbs" type="number" step="any" min="0" required></label>
@@ -322,10 +322,11 @@
           <!-- Portion dialog -->
           <form id="portion" class="card stack" hidden>
             <div class="card-head"><h3 id="portion-name"></h3><span class="muted small" id="portion-per100"></span></div>
-            <div class="grid2">
-              <label>Amount (g) <input name="grams" type="number" step="any" min="1" required></label>
-              <label>Meal <select name="meal" class="meal-select"></select></label>
+            <div class="amount-row">
+              <label>How much <input name="amount" type="number" step="any" min="0.1" required inputmode="decimal"></label>
+              <label>Unit <select name="unit" id="portion-unit"></select></label>
             </div>
+            <label>Meal <select name="meal" class="meal-select"></select></label>
             <p class="portion-preview" id="portion-preview"></p>
             <button class="btn primary" type="submit">Log to diary</button>
           </form>

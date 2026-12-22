@@ -42,6 +42,7 @@ def food_values(data: dict) -> dict:
         "fiber": num(data, "fiber", 0, 100, required=False),
         "sugar": num(data, "sugar", 0, 100, required=False),
         "serving_g": num(data, "serving_g", 1, 2000, required=False),
+        "serving_label": text(data, "serving_label", 40, required=False),
     }
 
 
@@ -79,12 +80,17 @@ async def save_common(request: Request, key: str):
     if not food:
         fid = await db.execute(
             conn,
-            """INSERT INTO foods (user_id, name, source, kcal, protein, carbs, fat, fiber, serving_g)
-               VALUES (?, ?, 'common', ?, ?, ?, ?, ?, ?)""",
-            uid, item["name"], item["kcal"], item["protein"], item["carbs"], item["fat"], item["fiber"], item["serving_g"],
+            """INSERT INTO foods (user_id, name, source, kcal, protein, carbs, fat, fiber, serving_g, serving_label)
+               VALUES (?, ?, 'common', ?, ?, ?, ?, ?, ?, ?)""",
+            uid, item["name"], item["kcal"], item["protein"], item["carbs"], item["fat"], item["fiber"],
+            item["serving_g"], item["serving_label"],
         )
         food = await db.fetch_one(conn, "SELECT * FROM foods WHERE id = ?", fid)
-    return json({**food, "serving_label": item["serving_label"]})
+    elif not food["serving_label"]:
+        # Saved before foods remembered their portion name.
+        await db.execute(conn, "UPDATE foods SET serving_label = ? WHERE id = ?", item["serving_label"], food["id"])
+        food = {**food, "serving_label": item["serving_label"]}
+    return json(food)
 
 
 @bp.post("/")
@@ -94,8 +100,10 @@ async def create_food(request: Request):
     conn, uid = request.app.ctx.db, request.ctx.user_id
     fid = await db.execute(
         conn,
-        """INSERT INTO foods (user_id, name, brand, barcode, source, kcal, protein, carbs, fat, fiber, sugar, serving_g)
-           VALUES (:uid, :name, :brand, :barcode, :source, :kcal, :protein, :carbs, :fat, :fiber, :sugar, :serving_g)""",
+        """INSERT INTO foods (user_id, name, brand, barcode, source, kcal, protein, carbs, fat, fiber, sugar, serving_g,
+                              serving_label)
+           VALUES (:uid, :name, :brand, :barcode, :source, :kcal, :protein, :carbs, :fat, :fiber, :sugar, :serving_g,
+                   :serving_label)""",
         {"uid": uid, **values},
     )
     news = await game.give(conn, uid, f"food:{fid}", date.today().isoformat(), XP["new_food"], "New food added")

@@ -145,6 +145,7 @@ CREATE TABLE IF NOT EXISTS badges (
 # existing databases, so connect() adds any that are missing.
 ADDED_COLUMNS = [
     ("profiles", "first_name", "TEXT"),
+    ("foods", "serving_label", "TEXT"),
 ]
 
 

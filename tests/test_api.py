@@ -171,9 +171,19 @@ async def test_common_foods_search_and_pick(client):
     assert again.json["id"] == first.json["id"]  # picked twice -> one saved food
     _, saved = await client.get("/api/foods?q=egg")
     assert [f["name"] for f in saved.json] == ["Egg, whole (boiled or raw)"]
+    # The portion name is remembered, so "2 × 1 egg" works when picked from saved foods too.
+    assert saved.json[0]["serving_label"] == "1 egg" and saved.json[0]["serving_g"] == 50
 
     _, resp = await client.post("/api/log", json={"food_id": first.json["id"], "grams": 100, "meal": "breakfast"})
     assert resp.status == 201 and resp.json["kcal"] == 143
 
     _, resp = await client.post("/api/foods/common/not-a-food", json={})
     assert resp.status == 404
+
+
+async def test_saved_food_keeps_its_portion_name(client):
+    _, resp = await client.post("/api/foods", json={"name": "Wrap", "kcal": 300, "protein": 9, "carbs": 50,
+                                                     "fat": 7, "serving_g": 60, "serving_label": "1 wrap"})
+    assert resp.status == 201 and resp.json["serving_label"] == "1 wrap"
+    _, resp = await client.post("/api/foods", json={"name": "Plain", "kcal": 100, "protein": 1, "carbs": 1, "fat": 1})
+    assert resp.status == 201 and resp.json["serving_label"] is None
